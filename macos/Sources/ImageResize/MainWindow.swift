@@ -31,8 +31,10 @@ struct MainWindowView: View {
             canvas
             bottomPanel
         }
-        // 全窗材质（对应 Win 版 Mica），图片与面板都直接铺在它上面
-        .background(WindowMaterialBackground())
+        // fullSizeContentView 后内容延伸到标题栏：把 header 压到红绿灯下方
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 6) }
+        // 全窗材质（对应 Win 版 Mica）：放在 safeAreaInset 之后并忽略安全区，覆盖标题栏且保持在 SwiftUI 内容图层下方
+        .background { WindowMaterialBackground().ignoresSafeArea() }
         // 提示条悬浮在窗口右下角（对应 Windows 系统通知），不参与布局
         .overlay(alignment: .bottomTrailing) {
             feedbackBanner
@@ -40,8 +42,6 @@ struct MainWindowView: View {
                 .padding(.bottom, 16)
                 .padding(.trailing, 16)
         }
-        // fullSizeContentView 后内容延伸到标题栏：把 header 压到红绿灯下方
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 6) }
         .onAppear {
             if let path = initialPath, current == nil {
                 loadAsync(path)
