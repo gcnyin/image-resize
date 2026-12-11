@@ -30,6 +30,9 @@ class MainActivity : AppCompatActivity() {
 
     private var busy = false
 
+    /** 当前剪裁比例；加载新图和「全图」时复位为自由。 */
+    private var selectedRatio = CropAspectRatio.FREE
+
     private val pickImage =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) loadImage(uri)
@@ -45,17 +48,23 @@ class MainActivity : AppCompatActivity() {
         binding.btnSave.setOnClickListener { save() }
         binding.btnApplyCrop.setOnClickListener { applyCrop() }
         binding.btnApplyResize.setOnClickListener { applyResize() }
-        binding.btnFull.setOnClickListener {
-            binding.cropOverlay.resetToFull()
-            updateInfo()
-        }
+        binding.btnFull.setOnClickListener { resetCropToFull() }
+        binding.btnRotateLeft.setOnClickListener { applyRotate(clockwise = false) }
+        binding.btnRotateRight.setOnClickListener { applyRotate(clockwise = true) }
+        binding.btnRatioFree.setOnClickListener { selectAspectRatio(CropAspectRatio.FREE) }
+        binding.btnRatioOriginal.setOnClickListener { selectAspectRatio(CropAspectRatio.ORIGINAL) }
+        binding.btnRatioSquare.setOnClickListener { selectAspectRatio(CropAspectRatio.SQUARE) }
+        binding.btnRatio43.setOnClickListener { selectAspectRatio(CropAspectRatio.RATIO_4_3) }
+        binding.btnRatio34.setOnClickListener { selectAspectRatio(CropAspectRatio.RATIO_3_4) }
+        binding.btnRatio169.setOnClickListener { selectAspectRatio(CropAspectRatio.RATIO_16_9) }
+        binding.btnRatio916.setOnClickListener { selectAspectRatio(CropAspectRatio.RATIO_9_16) }
         binding.btn25.setOnClickListener { setPercent(25) }
         binding.btn50.setOnClickListener { setPercent(50) }
         binding.btn75.setOnClickListener { setPercent(75) }
         binding.modeGroup.setOnCheckedChangeListener { _, _ -> updateModeUi() }
         binding.seekPercent.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                binding.tvPercent.text = "$progress%"
+                binding.tvPercent.text = getString(R.string.percent_value, progress)
                 updateInfo()
             }
 
@@ -67,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         binding.cropOverlay.onCropChanged = { updateInfo() }
 
         updateModeUi()
+        updateAspectRatioUi()
     }
 
     /**
@@ -104,7 +114,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadImage(uri: Uri) {
         if (busy) return
         setBusyState(true)
-        binding.tvInfo.text = "加载中…"
+        binding.tvInfo.text = getString(R.string.loading)
         lifecycleScope.launch {
             try {
                 val img = withContext(Dispatchers.Default) {
@@ -112,10 +122,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 source = img
                 replaceBitmap(img.bitmap)
+                selectedRatio = CropAspectRatio.FREE
                 binding.cropOverlay.resetToFull()
                 syncImageRect()
+                updateAspectRatioUi()
             } catch (t: Throwable) {
-                Toast.makeText(this@MainActivity, "加载失败：${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.load_failed, t.message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
             } finally {
                 setBusyState(false)
                 updateModeUi()
@@ -123,26 +139,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------------------------------------------------------- 剪裁 / 缩放
+    // ---------------------------------------------------------------- 剪裁 / 缩放 / 旋转
 
     private fun applyCrop() {
         val bmp = current ?: return
         val norm = binding.cropOverlay.cropRectNorm()
         if (norm.width() >= 0.999f && norm.height() >= 0.999f) {
-            Toast.makeText(this, "选框已覆盖全图，无需剪裁", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.crop_no_change), Toast.LENGTH_SHORT).show()
             return
         }
-        runImageOp("剪裁") { ImageOps.crop(bmp, norm) }
+        runImageOp(getString(R.string.mode_crop)) { ImageOps.crop(bmp, norm, selectedRatio) }
     }
 
     private fun applyResize() {
         val bmp = current ?: return
         val percent = binding.seekPercent.progress
         if (percent >= 100) {
-            Toast.makeText(this, "比例已是 100%，无需缩放", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.resize_no_change), Toast.LENGTH_SHORT).show()
             return
         }
-        runImageOp("缩放") { ImageOps.scaleByPercent(bmp, percent) }
+        runImageOp(getString(R.string.mode_resize)) { ImageOps.scaleByPercent(bmp, percent) }
+    }
+
+    private fun applyRotate(clockwise: Boolean) {
+        val bmp = current ?: return
+        runImageOp(getString(R.string.mode_rotate)) { ImageOps.rotate(bmp, clockwise) }
     }
 
     private fun runImageOp(name: String, op: (Bitmap) -> Bitmap) {
@@ -154,14 +175,18 @@ class MainActivity : AppCompatActivity() {
                 val next = withContext(Dispatchers.Default) { op(bmp) }
                 replaceBitmap(next)
                 syncImageRect()
-                binding.cropOverlay.resetToFull()
+                binding.cropOverlay.recenterToAspect()
                 Toast.makeText(
                     this@MainActivity,
-                    "$name 完成：${next.width}×${next.height}",
+                    getString(R.string.operation_done, name, next.width, next.height),
                     Toast.LENGTH_SHORT,
                 ).show()
             } catch (t: Throwable) {
-                Toast.makeText(this@MainActivity, "$name 失败：${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.operation_failed, name, t.message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
             } finally {
                 setBusyState(false)
                 updateModeUi()
@@ -194,11 +219,15 @@ class MainActivity : AppCompatActivity() {
                 val kb = (enc.bytes.size + 1023) / 1024
                 Toast.makeText(
                     this@MainActivity,
-                    "已保存到相册：$path（$kb KB）",
+                    getString(R.string.saved_to_gallery, path, kb),
                     Toast.LENGTH_LONG,
                 ).show()
             } catch (t: Throwable) {
-                Toast.makeText(this@MainActivity, "保存失败：${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.save_failed, t.message.orEmpty()),
+                    Toast.LENGTH_LONG,
+                ).show()
             } finally {
                 setBusyState(false)
             }
@@ -230,39 +259,80 @@ class MainActivity : AppCompatActivity() {
         val h = bmp.height * scale
         val left = iv.paddingLeft + (dw - w) / 2f
         val top = iv.paddingTop + (dh - h) / 2f
-        binding.cropOverlay.setImageRect(RectF(left, top, left + w, top + h))
+        binding.cropOverlay.setImageRect(
+            RectF(left, top, left + w, top + h),
+            bmp.width,
+            bmp.height,
+        )
     }
 
     private fun setPercent(percent: Int) {
         binding.seekPercent.progress = percent
-        binding.tvPercent.text = "$percent%"
+        binding.tvPercent.text = getString(R.string.percent_value, percent)
         updateInfo()
+    }
+
+    private fun selectAspectRatio(ratio: CropAspectRatio) {
+        selectedRatio = ratio
+        binding.cropOverlay.setAspectRatio(ratio)
+        updateAspectRatioUi()
+        updateInfo()
+    }
+
+    private fun resetCropToFull() {
+        selectedRatio = CropAspectRatio.FREE
+        binding.cropOverlay.resetToFull()
+        updateAspectRatioUi()
+        updateInfo()
+    }
+
+    private fun updateAspectRatioUi() {
+        binding.btnRatioFree.isSelected = selectedRatio == CropAspectRatio.FREE
+        binding.btnRatioOriginal.isSelected = selectedRatio == CropAspectRatio.ORIGINAL
+        binding.btnRatioSquare.isSelected = selectedRatio == CropAspectRatio.SQUARE
+        binding.btnRatio43.isSelected = selectedRatio == CropAspectRatio.RATIO_4_3
+        binding.btnRatio34.isSelected = selectedRatio == CropAspectRatio.RATIO_3_4
+        binding.btnRatio169.isSelected = selectedRatio == CropAspectRatio.RATIO_16_9
+        binding.btnRatio916.isSelected = selectedRatio == CropAspectRatio.RATIO_9_16
     }
 
     private fun updateModeUi() {
         val has = current != null
         val cropMode = binding.rbCrop.isChecked
+        val resizeMode = binding.rbResize.isChecked
         binding.tvEmpty.visibility = if (has) View.GONE else View.VISIBLE
         binding.cropOverlay.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.cropControls.visibility = if (has && cropMode) View.VISIBLE else View.GONE
-        binding.resizeControls.visibility = if (has && !cropMode) View.VISIBLE else View.GONE
+        binding.resizeControls.visibility = if (has && resizeMode) View.VISIBLE else View.GONE
+        binding.rotateControls.visibility = if (has && binding.rbRotate.isChecked) View.VISIBLE else View.GONE
         binding.btnSave.isEnabled = has && !busy
         updateInfo()
     }
 
     private fun setBusyState(newBusy: Boolean) {
         busy = newBusy
+        val has = current != null
         binding.btnPick.isEnabled = !newBusy
-        binding.btnFull.isEnabled = !newBusy
-        binding.btnApplyCrop.isEnabled = !newBusy
-        binding.btnApplyResize.isEnabled = !newBusy
+        binding.btnFull.isEnabled = has && !newBusy
+        binding.btnApplyCrop.isEnabled = has && !newBusy
+        binding.btnApplyResize.isEnabled = has && !newBusy
+        binding.btnRotateLeft.isEnabled = has && !newBusy
+        binding.btnRotateRight.isEnabled = has && !newBusy
+        binding.btnRatioFree.isEnabled = has && !newBusy
+        binding.btnRatioOriginal.isEnabled = has && !newBusy
+        binding.btnRatioSquare.isEnabled = has && !newBusy
+        binding.btnRatio43.isEnabled = has && !newBusy
+        binding.btnRatio34.isEnabled = has && !newBusy
+        binding.btnRatio169.isEnabled = has && !newBusy
+        binding.btnRatio916.isEnabled = has && !newBusy
         binding.btn25.isEnabled = !newBusy
         binding.btn50.isEnabled = !newBusy
         binding.btn75.isEnabled = !newBusy
         binding.seekPercent.isEnabled = !newBusy
         binding.rbCrop.isEnabled = !newBusy
         binding.rbResize.isEnabled = !newBusy
-        binding.btnSave.isEnabled = current != null && !newBusy
+        binding.rbRotate.isEnabled = !newBusy
+        binding.btnSave.isEnabled = has && !newBusy
         updateInfo()
     }
 
@@ -274,26 +344,62 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val label = formatLabel(img)
-        if (binding.rbCrop.isChecked) {
-            val n = binding.cropOverlay.cropRectNorm()
-            val cw = (n.width() * bmp.width).toInt().coerceAtLeast(1)
-            val ch = (n.height() * bmp.height).toInt().coerceAtLeast(1)
-            binding.tvInfo.text =
-                "当前 ${bmp.width}×${bmp.height} · 剪裁区域 ${cw}×${ch} · 原图 ${img.sourceWidth}×${img.sourceHeight} $label"
-        } else {
-            val p = binding.seekPercent.progress
-            val tw = ImageMath.targetSize(bmp.width, p)
-            val th = ImageMath.targetSize(bmp.height, p)
-            binding.tvInfo.text =
-                "比例 $p%：${bmp.width}×${bmp.height} → $tw×$th · 原图 ${img.sourceWidth}×${img.sourceHeight} $label"
+        when {
+            binding.rbCrop.isChecked -> {
+                val n = binding.cropOverlay.cropRectNorm()
+                val selection = CropMath.pixelSelection(
+                    CropRect(n.left, n.top, n.right, n.bottom),
+                    bmp.width,
+                    bmp.height,
+                )
+                val fitted = CropMath.constrainedRect(selectedRatio, bmp.width, bmp.height, selection)
+                binding.tvInfo.text = getString(
+                    R.string.info_crop,
+                    bmp.width,
+                    bmp.height,
+                    fitted.width,
+                    fitted.height,
+                    img.sourceWidth,
+                    img.sourceHeight,
+                    label,
+                )
+            }
+
+            binding.rbResize.isChecked -> {
+                val p = binding.seekPercent.progress
+                val tw = ImageMath.targetSize(bmp.width, p)
+                val th = ImageMath.targetSize(bmp.height, p)
+                binding.tvInfo.text = getString(
+                    R.string.info_resize,
+                    p,
+                    bmp.width,
+                    bmp.height,
+                    tw,
+                    th,
+                    img.sourceWidth,
+                    img.sourceHeight,
+                    label,
+                )
+            }
+
+            else -> binding.tvInfo.text = getString(
+                R.string.info_rotate,
+                bmp.width,
+                bmp.height,
+                img.sourceWidth,
+                img.sourceHeight,
+                label,
+            )
         }
     }
 
     private fun formatLabel(img: LoadedImage): String = when (img.format) {
-        ImageFormat.Kind.JPEG -> "JPEG"
-        ImageFormat.Kind.PNG -> "PNG"
-        ImageFormat.Kind.WEBP -> if (img.webpLossless) "WebP(无损)" else "WebP"
-        ImageFormat.Kind.HEIF -> "HEIF→JPEG"
-        ImageFormat.Kind.UNKNOWN -> "JPEG"
+        ImageFormat.Kind.JPEG -> getString(R.string.format_jpeg)
+        ImageFormat.Kind.PNG -> getString(R.string.format_png)
+        ImageFormat.Kind.WEBP -> getString(
+            if (img.webpLossless) R.string.format_webp_lossless else R.string.format_webp,
+        )
+        ImageFormat.Kind.HEIF -> getString(R.string.format_heif)
+        ImageFormat.Kind.UNKNOWN -> getString(R.string.format_jpeg)
     }
 }

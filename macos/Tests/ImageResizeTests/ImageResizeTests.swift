@@ -24,6 +24,17 @@ final class ImageResizeTests: XCTestCase {
         return ctx.makeImage()!
     }
 
+    private func makeSolidImage(width: Int, height: Int, red: CGFloat, green: CGFloat, blue: CGFloat) -> CGImage {
+        let ctx = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.setFillColor(red: red, green: green, blue: blue, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return ctx.makeImage()!
+    }
+
     private func tempFile(name: String) -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("imgresize-\(name)")
         try? FileManager.default.removeItem(at: url)
@@ -142,6 +153,43 @@ final class ImageResizeTests: XCTestCase {
         XCTAssertEqual(ImageMath.solveQuality(encode: encode, targetBytes: 600, minQuality: 40, maxQuality: 97), 55)
     }
 
+    func testCropAspectRatioCenteredSelectionUsesExactPixels() {
+        XCTAssertEqual(CropAspectRatio.free.centeredNorm(imageWidth: 1920, imageHeight: 1080), CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertEqual(CropAspectRatio.original.centeredNorm(imageWidth: 1920, imageHeight: 1080), CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertEqual(CropAspectRatio.sixteenNine.centeredNorm(imageWidth: 1920, imageHeight: 1080), CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertNil(CropAspectRatio.free.normalizedAspect(imageWidth: 1920, imageHeight: 1080))
+        XCTAssertEqual(CropAspectRatio.original.normalizedAspect(imageWidth: 1920, imageHeight: 1080), 1)
+        XCTAssertEqual(
+            Double(CropAspectRatio.fourThree.normalizedAspect(imageWidth: 1920, imageHeight: 1080)!),
+            0.75,
+            accuracy: 0.000001
+        )
+
+        let fourThree = CropAspectRatio.fourThree.centeredNorm(imageWidth: 1920, imageHeight: 1080)
+        XCTAssertEqual(fourThree.width, 0.75, accuracy: 0.000001)
+        XCTAssertEqual(fourThree.height, 1)
+        XCTAssertEqual(fourThree.midX, 0.5, accuracy: 0.000001)
+
+        let portrait = CropAspectRatio.nineSixteen.centeredNorm(imageWidth: 1920, imageHeight: 1080)
+        XCTAssertEqual(portrait.width * 1920, 603, accuracy: 0.000001)
+        XCTAssertEqual(portrait.height * 1080, 1072, accuracy: 0.000001)
+        XCTAssertEqual(portrait.midX, 0.5, accuracy: 0.000001)
+        XCTAssertEqual(portrait.midY, 0.5, accuracy: 0.000001)
+    }
+
+    func testCropMathKeepsAspectAndAnchor() {
+        let anchor = CGPoint(x: 1, y: 1)
+        let rect = CropMath.constrainedRect(
+            CGRect(x: 0.1, y: 0.6, width: 0.8, height: 0.4),
+            aspect: 1,
+            anchor: anchor
+        )
+        XCTAssertEqual(rect.width, 0.4, accuracy: 0.000001)
+        XCTAssertEqual(rect.height, 0.4, accuracy: 0.000001)
+        XCTAssertEqual(rect.maxX, 1, accuracy: 0.000001)
+        XCTAssertEqual(rect.maxY, 1, accuracy: 0.000001)
+    }
+
     // ---------------------------------------------------------------- ImageOps
 
     func testScaleByPercentSizes() {
@@ -163,6 +211,56 @@ final class ImageResizeTests: XCTestCase {
         XCTAssertEqual(center.height, 30)
         // 全图原样返回
         XCTAssertTrue(ImageOps.crop(image, CGRect(x: 0, y: 0, width: 1, height: 1)) === image)
+    }
+
+    func testCropWithAspectRatioSnapsToExactPixels() throws {
+        let image = makeImage(width: 100, height: 60)
+        let sixteenNine = ImageOps.crop(
+            image,
+            CGRect(x: 0, y: 0, width: 1, height: 1),
+            aspectRatio: .sixteenNine
+        )
+        XCTAssertEqual(sixteenNine.width, 96)
+        XCTAssertEqual(sixteenNine.height, 54)
+
+        let square = ImageOps.crop(
+            image,
+            CGRect(x: 0, y: 0, width: 1, height: 1),
+            aspectRatio: .square
+        )
+        XCTAssertEqual(square.width, 60)
+        XCTAssertEqual(square.height, 60)
+
+        // 精确比例裁剪仍保持像素内容（取原图中心 1×1 与结果中心 1×1 比对）。
+        let sourcePixel = try ImageEncoder.pixelData(of: ImageOps.crop(image, CGRect(x: 0.5, y: 0.5, width: 0.01, height: 0.01)))
+        let croppedPixel = try ImageEncoder.pixelData(of: ImageOps.crop(sixteenNine, CGRect(x: 0.5, y: 0.5, width: 0.01, height: 0.01)))
+        XCTAssertEqual(croppedPixel, sourcePixel)
+    }
+
+    func testRotateClockwiseSwapsDimensionsAndPixelOrder() throws {
+        let red = makeSolidImage(width: 1, height: 1, red: 1, green: 0, blue: 0)
+        let blue = makeSolidImage(width: 1, height: 1, red: 0, green: 0, blue: 1)
+        let ctx = CGContext(
+            data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.draw(red, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        ctx.draw(blue, in: CGRect(x: 1, y: 0, width: 1, height: 1))
+        let source = ctx.makeImage()!
+
+        let rotated = ImageOps.rotate(source, clockwise: true)
+        XCTAssertEqual(rotated.width, 1)
+        XCTAssertEqual(rotated.height, 2)
+        let top = ImageOps.crop(rotated, CGRect(x: 0, y: 0, width: 1, height: 0.5))
+        let bottom = ImageOps.crop(rotated, CGRect(x: 0, y: 0.5, width: 1, height: 0.5))
+        XCTAssertEqual(try ImageEncoder.pixelData(of: top), try ImageEncoder.pixelData(of: red))
+        XCTAssertEqual(try ImageEncoder.pixelData(of: bottom), try ImageEncoder.pixelData(of: blue))
+
+        let restored = ImageOps.rotate(rotated, clockwise: false)
+        XCTAssertEqual(restored.width, 2)
+        XCTAssertEqual(restored.height, 1)
+        XCTAssertEqual(try ImageEncoder.pixelData(of: restored), try ImageEncoder.pixelData(of: source))
     }
 
     // ---------------------------------------------------------------- ImageLoader

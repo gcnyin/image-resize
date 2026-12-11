@@ -1,9 +1,11 @@
 # 图片工具 · macOS
 
-Windows 桌面图片小工具 [image-resize-win](../windows) 的 macOS 版（SwiftUI + Image I/O + vendor libwebp），支持**裁剪**与**按百分比缩放**。
+Windows 桌面图片小工具 [image-resize-win](../windows) 的 macOS 版（SwiftUI + Image I/O + vendor libwebp），支持**裁剪**、**按百分比缩放**与**90° 旋转**。
 返回仓库总览：[../README.md](../README.md)
 
 - **裁剪**：拖动四角 / 整体拖动 / 空白处重新框选（带三分网格、白框深描边、选区外压暗）。
+- **比例剪裁**：自由 / 原图 / 1:1 / 4:3 / 3:4 / 16:9 / 9:16；选比例后默认居中最大选区，拖动时锁定比例，应用时吸附到精确整数像素。
+- **旋转**：向左 / 向右 90°，可连续旋转；旋转后自动按当前剪裁比例重新居中选区。
 - **缩放**：10%~100% 滑杆 + 25%/50%/75% 快捷键，实时预览目标像素尺寸。
 - **编辑循环**：裁剪/缩放可在上一步结果上反复进行，满意后保存。
 - **恒定压缩率**：目标字节数 = 源每像素字节 × 输出像素数；JPEG/有损 WebP 在 40~97 内二分搜最大质量，PNG/无损 WebP 保持无损直通（50% 缩放 ≈ 原体积 1/4，绝不因重新编码变大）。
@@ -40,7 +42,7 @@ swift build
 swift test
 ```
 
-覆盖：魔数嗅探、WebP 无损判定（RIFF 遍历，含元数据块后与动图帧）、目标尺寸（.5 靠偶数，与 .NET `MathF.Round` 一致）、质量二分、缩放/裁剪尺寸、大图上限降采样、JPEG 恒定压缩率、PNG 无损回路、HEIC 保留、无损 WebP 逐像素一致、有损 WebP 恒定压缩率。
+覆盖：魔数嗅探、WebP 无损判定（RIFF 遍历，含元数据块后与动图帧）、目标尺寸（.5 靠偶数，与 .NET `MathF.Round` 一致）、质量二分、缩放/裁剪尺寸、比例选区约束与整数像素吸附、90° 旋转尺寸与像素方向、大图上限降采样、JPEG 恒定压缩率、PNG 无损回路、HEIC 保留、无损 WebP 逐像素一致、有损 WebP 恒定压缩率。
 
 ## 打包发布
 
@@ -71,8 +73,10 @@ macos/
 ├── Sources/ImageResize/
 │   ├── ImageResizeApp.swift   # 入口：窗口尺寸、命令行参数
 │   ├── MainWindow.swift       # 顶栏/画布/底部面板、加载与编辑流程编排
-│   ├── Views/CropOverlay.swift# 裁剪覆盖层（手势 + Canvas 直绘）
-│   ├── Models/LoadedImage.swift
+│   ├── Views/CropOverlay.swift# 裁剪覆盖层（手势 + Canvas 直绘，支持比例锁定）
+│   ├── Models/
+│   │   ├── LoadedImage.swift
+│   │   └── CropAspectRatio.swift # 常见比例与纯选框约束数学
 │   └── Services/
 │       ├── ImageFormat.swift  # 魔数嗅探 + WebP 无损位探测
 │       ├── ImageLoader.swift  # EXIF 摆正 + 4096 上限

@@ -1,10 +1,10 @@
 package com.gcnyin.imagetool
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.RectF
-import kotlin.math.roundToInt
 
-/** 剪裁与按百分比缩放操作。 */
+/** 剪裁、旋转与按百分比缩放操作。 */
 object ImageOps {
 
     /**
@@ -36,14 +36,40 @@ object ImageOps {
 
     /**
      * 按归一化 [0,1] 矩形剪裁位图。
-     * 若选框已覆盖全图则原样返回。
+     * 指定 [aspectRatio] 时吸附到居中的最大精确整数像素比例矩形；默认 FREE 保持旧行为。
+     * 若最终选框已覆盖全图则原样返回，不 recycle 源图。
      */
-    fun crop(src: Bitmap, norm: RectF): Bitmap {
-        val x = (norm.left * src.width).roundToInt().coerceIn(0, src.width - 1)
-        val y = (norm.top * src.height).roundToInt().coerceIn(0, src.height - 1)
-        val w = (norm.width() * src.width).roundToInt().coerceIn(1, src.width - x)
-        val h = (norm.height() * src.height).roundToInt().coerceIn(1, src.height - y)
-        if (x == 0 && y == 0 && w == src.width && h == src.height) return src
-        return Bitmap.createBitmap(src, x, y, w, h)
+    fun crop(
+        src: Bitmap,
+        norm: RectF,
+        aspectRatio: CropAspectRatio = CropAspectRatio.FREE,
+    ): Bitmap {
+        val selection = CropMath.pixelSelection(
+            CropRect(norm.left, norm.top, norm.right, norm.bottom),
+            src.width,
+            src.height,
+        )
+        val fitted = CropMath.constrainedRect(aspectRatio, src.width, src.height, selection)
+        if (fitted.left == 0 && fitted.top == 0 &&
+            fitted.width == src.width && fitted.height == src.height
+        ) {
+            return src
+        }
+        return Bitmap.createBitmap(src, fitted.left, fitted.top, fitted.width, fitted.height)
+    }
+
+    /**
+     * 立即向左（逆时针 90°）或向右（顺时针 90°）旋转。
+     * 源图始终保留，由调用方在替换工作图后决定是否回收。
+     */
+    fun rotate(src: Bitmap, clockwise: Boolean): Bitmap =
+        rotateByDegrees(src, if (clockwise) 90 else 270)
+
+    private fun rotateByDegrees(src: Bitmap, degrees: Int): Bitmap {
+        val normalized = ((degrees % 360) + 360) % 360
+        if (normalized == 0) return src
+        val matrix = Matrix().apply { setRotate(normalized.toFloat()) }
+        // createBitmap 自动处理 90° / 270° 的宽高交换；不要 recycle src。
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, false)
     }
 }

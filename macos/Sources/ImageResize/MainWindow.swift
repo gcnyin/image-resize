@@ -11,12 +11,25 @@ struct MainWindowView: View {
     @State private var source: LoadedImage?
     @State private var sourcePath: String?
     @State private var busy = false
-    @State private var cropMode = true
+    @State private var mode: EditMode = .crop
     @State private var percent: Double = 50
+    @State private var cropRatio: CropAspectRatio = .free
     @State private var cropNorm = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var feedback: Feedback?
 
     private let fullRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    enum EditMode: String, CaseIterable, Identifiable {
+        case crop, resize, rotate
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .crop: return "剪裁"
+            case .resize: return "缩放"
+            case .rotate: return "旋转"
+            }
+        }
+    }
 
     enum Severity { case info, success, error }
 
@@ -80,8 +93,8 @@ struct MainWindowView: View {
                 } else {
                     Text("请选择一张图片开始").foregroundStyle(.secondary)
                 }
-                if current != nil && cropMode && !busy {
-                    CropOverlay(imageRect: fit, cropNorm: $cropNorm)
+                if current != nil && mode == .crop && !busy {
+                    CropOverlay(imageRect: fit, cropNorm: $cropNorm, aspect: normalizedCropAspect)
                 }
                 if busy {
                     ProgressView().controlSize(.large)
@@ -106,9 +119,10 @@ struct MainWindowView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             HStack(spacing: 12) {
-                Picker("", selection: $cropMode) {
-                    Text("剪裁").tag(true)
-                    Text("缩放").tag(false)
+                Picker("", selection: $mode) {
+                    ForEach(EditMode.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
@@ -117,10 +131,13 @@ struct MainWindowView: View {
 
                 Divider().frame(height: 26)
 
-                if cropMode {
+                switch mode {
+                case .crop:
                     cropControls
-                } else {
+                case .resize:
                     resizeControls
+                case .rotate:
+                    rotateControls
                 }
                 Spacer()
             }
@@ -130,12 +147,32 @@ struct MainWindowView: View {
     }
 
     private var cropControls: some View {
-        HStack(spacing: 8) {
-            Button("全图") { cropNorm = fullRect }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
+                ForEach(CropAspectRatio.allCases) { ratio in
+                    Button(ratio.title) { selectCropRatio(ratio) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 6)
+                        .frame(height: 24)
+                        .background(
+                            cropRatio == ratio ? Color.accentColor.opacity(0.18) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 5)
+                        )
+                        .disabled(current == nil || busy)
+                }
+            }
+            HStack(spacing: 8) {
+                Button("全图") {
+                    cropRatio = .free
+                    resetCropSelection()
+                }
                 .disabled(current == nil || busy)
-            Button("应用剪裁") { applyCrop() }
-                .buttonStyle(.borderedProminent)
-                .disabled(current == nil || busy)
+                Button("应用剪裁") { applyCrop() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(current == nil || busy)
+            }
         }
     }
 
@@ -151,6 +188,16 @@ struct MainWindowView: View {
             }
             Button("应用缩放") { applyResize() }
                 .buttonStyle(.borderedProminent)
+                .disabled(current == nil || busy)
+        }
+    }
+
+    private var rotateControls: some View {
+        HStack(spacing: 8) {
+            Text("旋转").font(.system(size: 12)).foregroundStyle(.secondary)
+            Button("↺ 向左90°") { rotate(clockwise: false) }
+                .disabled(current == nil || busy)
+            Button("↻ 向右90°") { rotate(clockwise: true) }
                 .disabled(current == nil || busy)
         }
     }
@@ -181,15 +228,24 @@ struct MainWindowView: View {
     private var infoText: String {
         guard let bmp = current, let img = source else { return "请选择一张图片开始" }
         let label = Self.formatLabel(img)
-        if cropMode {
+        switch mode {
+        case .crop:
             let cw = max(1, Int((cropNorm.width * CGFloat(bmp.width)).rounded()))
             let ch = max(1, Int((cropNorm.height * CGFloat(bmp.height)).rounded()))
             return "当前 \(bmp.width)×\(bmp.height) · 剪裁区域 \(cw)×\(ch) · 原图 \(img.sourceWidth)×\(img.sourceHeight) \(label)"
+        case .resize:
+            let p = Int(percent)
+            let tw = ImageMath.targetSize(bmp.width, p)
+            let th = ImageMath.targetSize(bmp.height, p)
+            return "比例 \(p)%：\(bmp.width)×\(bmp.height) → \(tw)×\(th) · 原图 \(img.sourceWidth)×\(img.sourceHeight) \(label)"
+        case .rotate:
+            return "当前 \(bmp.width)×\(bmp.height) · 旋转90°会交换宽高 · 原图 \(img.sourceWidth)×\(img.sourceHeight) \(label)"
         }
-        let p = Int(percent)
-        let tw = ImageMath.targetSize(bmp.width, p)
-        let th = ImageMath.targetSize(bmp.height, p)
-        return "比例 \(p)%：\(bmp.width)×\(bmp.height) → \(tw)×\(th) · 原图 \(img.sourceWidth)×\(img.sourceHeight) \(label)"
+    }
+
+    private var normalizedCropAspect: CGFloat? {
+        guard let bmp = current else { return nil }
+        return cropRatio.normalizedAspect(imageWidth: bmp.width, imageHeight: bmp.height)
     }
 
     private static func formatLabel(_ img: LoadedImage) -> String {
@@ -221,7 +277,8 @@ struct MainWindowView: View {
                 current = img.cgImage
                 source = img
                 sourcePath = path
-                cropNorm = fullRect
+                cropRatio = .free
+                resetCropSelection()
             } catch {
                 showFeedback("加载失败：\(error.localizedDescription)", .error, autoClose: false)
             }
@@ -238,7 +295,8 @@ struct MainWindowView: View {
             return
         }
         let rect = cropNorm
-        runImageOp("剪裁") { ImageOps.crop($0, rect) }
+        let ratio = cropRatio
+        runImageOp("剪裁") { ImageOps.crop($0, rect, aspectRatio: ratio) }
     }
 
     private func applyResize() {
@@ -251,13 +309,34 @@ struct MainWindowView: View {
         runImageOp("缩放") { ImageOps.scaleByPercent($0, p) }
     }
 
+    private func rotate(clockwise: Bool) {
+        guard current != nil else { return }
+        runImageOp(clockwise ? "顺时针旋转" : "逆时针旋转") {
+            ImageOps.rotate($0, clockwise: clockwise)
+        }
+    }
+
+    private func selectCropRatio(_ ratio: CropAspectRatio) {
+        guard current != nil else { return }
+        cropRatio = ratio
+        resetCropSelection()
+    }
+
+    private func resetCropSelection() {
+        guard let bmp = current else {
+            cropNorm = fullRect
+            return
+        }
+        cropNorm = cropRatio.centeredNorm(imageWidth: bmp.width, imageHeight: bmp.height)
+    }
+
     private func runImageOp(_ name: String, _ op: @escaping (CGImage) -> CGImage) {
         guard let bmp = current, !busy else { return }
         busy = true
         Task {
             let next = await Task.detached(priority: .userInitiated) { op(bmp) }.value
             current = next
-            cropNorm = fullRect
+            resetCropSelection()
             showFeedback("\(name)完成：\(next.width)×\(next.height)", .success)
             busy = false
         }

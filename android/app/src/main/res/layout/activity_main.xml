@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/canvas_bg"
@@ -71,6 +72,13 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/mode_resize" />
+
+            <RadioButton
+                android:id="@+id/rbRotate"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/mode_rotate" />
         </RadioGroup>
 
         <LinearLayout
@@ -78,22 +86,145 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:visibility="gone">
 
-            <Button
-                android:id="@+id/btnFull"
-                android:layout_width="wrap_content"
+            <HorizontalScrollView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/select_all" />
+                android:scrollbars="none">
 
-            <Button
-                android:id="@+id/btnApplyCrop"
-                android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnRatioFree"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_free"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatioOriginal"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_original"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatioSquare"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_1_1"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatio43"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_4_3"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatio34"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_3_4"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatio169"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_16_9"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnRatio916"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_ratio_option"
+                        android:backgroundTint="@null"
+                        android:minWidth="56dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/ratio_9_16"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ratio_option_text"
+                        app:backgroundTint="@null" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="@string/apply_crop" />
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnFull"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/select_full" />
+
+                <Button
+                    android:id="@+id/btnApplyCrop"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/apply_crop" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
@@ -131,7 +262,7 @@
                     android:layout_width="52dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:text="100%"
+                    android:text="@string/percent_100"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -147,7 +278,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="25%" />
+                    android:text="@string/percent_25" />
 
                 <Button
                     android:id="@+id/btn50"
@@ -155,7 +286,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:text="50%" />
+                    android:text="@string/percent_50" />
 
                 <Button
                     android:id="@+id/btn75"
@@ -163,7 +294,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:text="75%" />
+                    android:text="@string/percent_75" />
             </LinearLayout>
 
             <Button
@@ -172,6 +303,30 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="@string/apply_resize" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rotateControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnRotateLeft"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/rotate_left" />
+
+            <Button
+                android:id="@+id/btnRotateRight"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/rotate_right" />
         </LinearLayout>
 
         <LinearLayout

@@ -17,6 +17,11 @@
     <color name="text_secondary">#5A5C66</color>
     <color name="text_hint">#63656F</color>
 
+    <!-- 比例按钮：未选中为描边，选中使用品牌色；深浅色分别保证文字对比度。 -->
+    <color name="ratio_option_stroke">#B8BAC4</color>
+    <color name="ratio_option_disabled_stroke">#E1E2E8</color>
+    <color name="ratio_option_selected_text">#FFFFFF</color>
+
     <!--
         剪裁选框覆盖层直接画在用户照片上，不随应用主题变化：
         压暗色 + 白框 + 深色描边，保证白底图和黑底图上都看得见。

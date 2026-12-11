@@ -2,12 +2,15 @@
 
 返回仓库总览：[../README.md](../README.md)
 
-一个轻量的 Android 图片编辑小工具，支持 **剪裁** 与 **按百分比缩放**。
+一个轻量的 Android 图片编辑小工具，支持 **剪裁**、**按百分比缩放** 与 **90° 旋转**。
 
-- **剪裁**：在图片上拖动四角 / 整体拖动 / 空白处重新框选，应用后裁出选区像素。
+- **剪裁**：在图片上拖动四角 / 整体拖动 / 空白处重新框选，应用后裁出选区像素；
+  支持自由、原图、1:1、4:3、3:4、16:9、9:16 比例，手势中始终保持比例，
+  输出吸附到居中的最大精确整数像素矩形（比例先约分，避免独立四舍五入漂移）。
 - **缩放**：按 10%~100% 百分比缩小（如 2048px → 1024px），内容不变只降采样；
   采用"逐级 1/2 步进 + 双线性滤波"的高质量下采样策略，避免大倍率一步缩放产生锯齿。
-- 编辑是循环式的：剪裁/缩放完成后可继续在上一步结果上操作，满意后一键保存。
+- **旋转**：向左 / 向右旋转 90°，可连续操作；旋转不回收源图。
+- 编辑是循环式的：剪裁/缩放/旋转完成后按当前比例重新居中，可继续在上一步结果上操作，满意后一键保存。
 - 保存写入系统相册的 `Pictures/图片工具/` 目录（MediaStore，无需存储权限）。
 - 加载时自动按 EXIF 方向摆正照片。
 
@@ -70,6 +73,8 @@
 ```
 
 - `ImageMathTest`：尺寸换算与编码质量搜索的纯逻辑测试。
+- `CropAspectRatioTest`：比例约分、居中整数选区、精确比例吸附与手势边界的纯逻辑测试。
+- `ImageOpsTest`：Robolectric 验证 90° 旋转尺寸 / 像素方向、源图保留及比例剪裁精确输出。
 - `ImageEncoderPipelineTest`：Robolectric 跑真实 skia 解码/缩放/编码管线，
   用 `test_img/` 内的样例做端到端体积验证（50% 缩放后输出必须小于原图）。
   样例缺失时自动跳过；首次运行会经阿里云镜像下载 android-all 运行时。
@@ -122,10 +127,11 @@ adb install app/build/outputs/apk/debug/app-debug.apk       # debug
 ## 使用
 
 1. 「选择图片」→ 从相册/文件中选择一张图。
-2. 底部切换 **剪裁 / 缩放** 模式：
-   - 剪裁：在图上拖动选框，「应用剪裁」；
-   - 缩放：拖动滑杆或点 25%/50%/75% 快捷按钮（顶部实时显示目标像素尺寸），「应用缩放」。
-3. 可继续对结果再次剪裁/缩放，「保存到相册」写入 `Pictures/图片工具/`。
+2. 底部切换 **剪裁 / 缩放 / 旋转** 模式：
+   - 剪裁：在图上拖动选框，可横向滑动选择比例；「全图」切回自由比例并复位，「应用剪裁」；
+   - 缩放：拖动滑杆或点 25%/50%/75% 快捷按钮（顶部实时显示目标像素尺寸），「应用缩放」；
+   - 旋转：点「向左旋转90°」/「向右旋转90°」立即应用，可连续旋转。
+3. 可继续对结果再次剪裁/缩放/旋转，「保存到相册」写入 `Pictures/图片工具/`。
 
 ## 工程结构
 
@@ -134,14 +140,18 @@ app/src/main/kotlin/com/gcnyin/imagetool/
 ├── MainActivity.kt          # 界面与编辑流程编排
 ├── ImageLoader.kt           # Uri 解码 + EXIF 摆正 + 大图降采样（工作区上限 4096px）
 ├── ImageFormat.kt           # 文件头魔数识别格式（JPEG/PNG/WebP/HEIF），保存保持原格式
-├── ImageOps.kt              # 逐级下采样缩放 / 矩形剪裁
+├── ImageOps.kt              # 逐级下采样缩放 / 90° 旋转 / 精确比例剪裁
 ├── ImageEncoder.kt          # 恒定压缩率编码（二分搜质量）+ 无损直通
 ├── ImageSaver.kt            # MediaStore 保存到相册
-├── CropOverlayView.kt       # 剪裁选框覆盖层（归一化坐标，支持拖动/缩放/重新框选）
+├── CropOverlayView.kt       # 剪裁选框覆盖层（归一化坐标，手势保持所选比例）
+├── CropAspectRatio.kt       # 纯 Kotlin 比例枚举 / 居中整数选区 / 比例吸附数学
 └── ImageMath.kt             # 纯尺寸/质量计算（被单元测试覆盖）
 app/src/test/kotlin/com/gcnyin/imagetool/
-├── ImageMathTest.kt             # 纯逻辑单元测试
-└── ImageEncoderPipelineTest.kt  # Robolectric 端到端体积验证（读 test_img/）
+├── ImageMathTest.kt             # 尺寸换算 / 质量搜索纯逻辑测试
+├── CropAspectRatioTest.kt       # 比例约分 / 居中选区 / 精确吸附 / 手势边界
+├── ImageOpsTest.kt              # Robolectric 验证旋转像素方向与比例剪裁
+├── ImageEncoderPipelineTest.kt  # Robolectric 端到端体积验证（读 test_img/）
+└── ThemeColorsTest.kt / ThemeScreenshotTest.kt # 深浅色与截图回归
 test_img/                  # 端到端测试样例（PNG / JPEG / WebP）
 ```
 

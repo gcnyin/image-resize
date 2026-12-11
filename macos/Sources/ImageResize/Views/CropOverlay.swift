@@ -9,6 +9,8 @@ struct CropOverlay: View {
     let imageRect: CGRect?
     /// 归一化选框：origin = left/top。
     @Binding var cropNorm: CGRect
+    /// 归一化宽/高比例；nil 表示自由剪裁。
+    var aspect: CGFloat? = nil
 
     private enum DragMode { case none, move, tl, tr, bl, br, newSelection }
 
@@ -120,26 +122,36 @@ struct CropOverlay: View {
         case .tl:
             let l = min(max(normX(p.x, r), 0), s.maxX - sMinW)
             let t = min(max(normY(p.y, r), 0), s.maxY - sMinH)
-            cropNorm = fromEdges(l, t, s.maxX, s.maxY)
+            let proposed = fromEdges(l, t, s.maxX, s.maxY)
+            cropNorm = constrained(proposed, anchor: CGPoint(x: s.maxX, y: s.maxY))
         case .tr:
             let right = min(max(normX(p.x, r), s.minX + sMinW), 1)
             let t = min(max(normY(p.y, r), 0), s.maxY - sMinH)
-            cropNorm = fromEdges(s.minX, t, right, s.maxY)
+            let proposed = fromEdges(s.minX, t, right, s.maxY)
+            cropNorm = constrained(proposed, anchor: CGPoint(x: s.minX, y: s.maxY))
         case .bl:
             let l = min(max(normX(p.x, r), 0), s.maxX - sMinW)
             let b = min(max(normY(p.y, r), s.minY + sMinH), 1)
-            cropNorm = fromEdges(l, s.minY, s.maxX, b)
+            let proposed = fromEdges(l, s.minY, s.maxX, b)
+            cropNorm = constrained(proposed, anchor: CGPoint(x: s.maxX, y: s.minY))
         case .br:
             let right = min(max(normX(p.x, r), s.minX + sMinW), 1)
             let b = min(max(normY(p.y, r), s.minY + sMinH), 1)
-            cropNorm = fromEdges(s.minX, s.minY, right, b)
+            let proposed = fromEdges(s.minX, s.minY, right, b)
+            cropNorm = constrained(proposed, anchor: CGPoint(x: s.minX, y: s.minY))
         case .newSelection:
             let x0 = normX(downPoint.x, r), y0 = normY(downPoint.y, r)
             let x1 = normX(p.x, r), y1 = normY(p.y, r)
-            cropNorm = fromEdges(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+            let proposed = fromEdges(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+            cropNorm = constrained(proposed, anchor: CGPoint(x: x0, y: y0))
         case .none:
             break
         }
+    }
+
+    private func constrained(_ proposed: CGRect, anchor: CGPoint) -> CGRect {
+        guard let aspect else { return proposed }
+        return CropMath.constrainedRect(proposed, aspect: aspect, anchor: anchor)
     }
 
     private func endDrag() {

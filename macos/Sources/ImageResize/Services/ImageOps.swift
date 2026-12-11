@@ -26,11 +26,32 @@ enum ImageOps {
     }
 
     /// 裁剪一个 [0,1] 归一化矩形内的位图。若覆盖全图则原样返回。
-    static func crop(_ src: CGImage, _ norm: CGRect) -> CGImage {
-        let x = clamp(Int((norm.minX * CGFloat(src.width)).rounded()), 0, src.width - 1)
-        let y = clamp(Int((norm.minY * CGFloat(src.height)).rounded()), 0, src.height - 1)
-        let w = clamp(Int((norm.width * CGFloat(src.width)).rounded()), 1, src.width - x)
-        let h = clamp(Int((norm.height * CGFloat(src.height)).rounded()), 1, src.height - y)
+    /// 指定 [aspectRatio] 时，会在用户选区内吸附到最大的精确整数像素比例矩形。
+    static func crop(
+        _ src: CGImage,
+        _ norm: CGRect,
+        aspectRatio: CropAspectRatio = .free
+    ) -> CGImage {
+        var x = clamp(Int((norm.minX * CGFloat(src.width)).rounded()), 0, src.width - 1)
+        var y = clamp(Int((norm.minY * CGFloat(src.height)).rounded()), 0, src.height - 1)
+        var w = clamp(Int((norm.width * CGFloat(src.width)).rounded()), 1, src.width - x)
+        var h = clamp(Int((norm.height * CGFloat(src.height)).rounded()), 1, src.height - y)
+
+        if let target = aspectRatio.pixelSize(imageWidth: src.width, imageHeight: src.height) {
+            let unit = CropMath.gcd(target.width, target.height)
+            let unitWidth = target.width / unit
+            let unitHeight = target.height / unit
+            let scale = min(w / unitWidth, h / unitHeight)
+            if scale >= 1 {
+                let exactWidth = unitWidth * scale
+                let exactHeight = unitHeight * scale
+                x = clamp(x + (w - exactWidth) / 2, 0, src.width - exactWidth)
+                y = clamp(y + (h - exactHeight) / 2, 0, src.height - exactHeight)
+                w = exactWidth
+                h = exactHeight
+            }
+        }
+
         if x == 0 && y == 0 && w == src.width && h == src.height { return src }
 
         // CGImage.cropping(to:) 使用左上原点，与归一化坐标方向一致
@@ -38,6 +59,28 @@ enum ImageOps {
             fatalError("裁剪失败")
         }
         return sub
+    }
+
+    /// 顺时针或逆时针旋转 90°。只做像素重排，不插值、不改变像素内容。
+    static func rotate(_ src: CGImage, clockwise: Bool) -> CGImage {
+        guard let ctx = CGContext(
+            data: nil, width: src.height, height: src.width, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            fatalError("旋转失败")
+        }
+        ctx.interpolationQuality = .none
+        if clockwise {
+            ctx.translateBy(x: 0, y: CGFloat(src.width))
+            ctx.rotate(by: -.pi / 2)
+        } else {
+            ctx.translateBy(x: CGFloat(src.height), y: 0)
+            ctx.rotate(by: .pi / 2)
+        }
+        ctx.draw(src, in: CGRect(x: 0, y: 0, width: src.width, height: src.height))
+        guard let rotated = ctx.makeImage() else { fatalError("旋转失败") }
+        return rotated
     }
 
     /// 逐级 1/2 下采样，直到最长边不超过 maxDim。（加载主路径用 ImageIO 缩略图，此函数备用/测试）

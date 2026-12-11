@@ -63,6 +63,10 @@ class ThemeColorsTest {
         assertTrue("正文对比度不足", contrast(color(ctx, R.color.text_primary), panel) >= 7.0)
         assertTrue("次要文字对比度不足", contrast(color(ctx, R.color.text_secondary), panel) >= 4.5)
         assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), canvas) >= 4.5)
+        assertTrue(
+            "比例按钮选中文字对比度不足",
+            contrast(color(ctx, R.color.ratio_option_selected_text), color(ctx, R.color.primary)) >= 4.5,
+        )
     }
 
     @Test
@@ -77,6 +81,10 @@ class ThemeColorsTest {
         assertTrue("正文对比度不足", contrast(color(ctx, R.color.text_primary), panel) >= 7.0)
         assertTrue("次要文字对比度不足", contrast(color(ctx, R.color.text_secondary), panel) >= 4.5)
         assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), panel) >= 4.5)
+        assertTrue(
+            "比例按钮选中文字对比度不足",
+            contrast(color(ctx, R.color.ratio_option_selected_text), color(ctx, R.color.primary)) >= 4.5,
+        )
     }
 
     @Test
