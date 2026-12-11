@@ -12,6 +12,7 @@ namespace ImageResize.Controls;
 /// 在 ImageRect（图片显示区，控件坐标）内维护归一化到 [0,1] 的选框，
 /// 与位图实际尺寸解耦。
 /// 手势：拖动四角缩放选框；在选框内拖动整体移动；在选框外按下并拖动重新框选。
+/// 可锁定像素宽高比（1:1 / 4:3 / 16:9 等），锁定后四角拖动与重新框选都保持比例。
 /// 覆盖层画在照片上，配色固定不随深浅色主题（白框 + 深色描边 + 三分网格）。
 /// </summary>
 public sealed class CropOverlay : Grid
@@ -28,6 +29,11 @@ public sealed class CropOverlay : Grid
     private Point _downPoint;
     private Point _moveOffset;
     private DragMode _mode = DragMode.None;
+
+    /// <summary>锁定的像素宽高比（宽/高）；null 表示自由剪裁。</summary>
+    private double? _aspectRatio;
+
+    private bool HasImage => !_imageRect.IsEmpty && _imageRect.Width > 0 && _imageRect.Height > 0;
 
     /// <summary>选框变化回调（归一化坐标）。</summary>
     public event Action<Rect>? CropChanged;
@@ -97,16 +103,37 @@ public sealed class CropOverlay : Grid
         Render();
     }
 
-    /// <summary>选框重置为全图。</summary>
+    /// <summary>选框重置为全图；锁定比例时为该比例下能放下的最大选框。</summary>
     public void ResetToFull()
     {
         _cropNorm = new Rect(0, 0, 1, 1);
+        if (_aspectRatio is double ratio && HasImage)
+        {
+            FitSelectionToAspect(ratio);
+        }
         Render();
         NotifyChanged();
     }
 
     /// <summary>当前选框（归一化坐标）。</summary>
     public Rect CropRectNorm => _cropNorm;
+
+    /// <summary>
+    /// 设置像素宽高比（宽/高），传 null 恢复自由剪裁。
+    /// 非空时立即把选框调整为图片内该比例能放下的最大选框（保持中心）。
+    /// </summary>
+    public void SetAspectRatio(double? pixelRatio)
+    {
+        double? value = pixelRatio is > 0 ? pixelRatio : null;
+        if (_aspectRatio == value) return;
+        _aspectRatio = value;
+        if (_aspectRatio is double ratio && HasImage)
+        {
+            FitSelectionToAspect(ratio);
+            Render();
+            NotifyChanged();
+        }
+    }
 
     // ---------------------------------------------------------------- 绘制
 
@@ -252,6 +279,10 @@ public sealed class CropOverlay : Grid
     {
         double sMinW = Math.Clamp(MinSizePx / _imageRect.Width, 0, 1);
         double sMinH = Math.Clamp(MinSizePx / _imageRect.Height, 0, 1);
+        bool locked = _aspectRatio is double ratio && ratio > 0;
+        double normRatio = locked
+            ? _aspectRatio!.Value * _imageRect.Height / _imageRect.Width
+            : 1;
 
         switch (_mode)
         {
@@ -266,55 +297,142 @@ public sealed class CropOverlay : Grid
                 break;
             }
             case DragMode.Tl:
-            {
-                double l = Math.Clamp(NormX(p.X), 0, _dragStartNorm.Right - sMinW);
-                double t = Math.Clamp(NormY(p.Y), 0, _dragStartNorm.Bottom - sMinH);
-                _cropNorm = FromEdges(l, t, _dragStartNorm.Right, _dragStartNorm.Bottom);
-                break;
-            }
             case DragMode.Tr:
-            {
-                double r = Math.Clamp(NormX(p.X), _dragStartNorm.X + sMinW, 1);
-                double t = Math.Clamp(NormY(p.Y), 0, _dragStartNorm.Bottom - sMinH);
-                _cropNorm = FromEdges(_dragStartNorm.X, t, r, _dragStartNorm.Bottom);
-                break;
-            }
             case DragMode.Bl:
-            {
-                double l = Math.Clamp(NormX(p.X), 0, _dragStartNorm.Right - sMinW);
-                double b = Math.Clamp(NormY(p.Y), _dragStartNorm.Y + sMinH, 1);
-                _cropNorm = FromEdges(l, _dragStartNorm.Y, _dragStartNorm.Right, b);
-                break;
-            }
             case DragMode.Br:
-            {
-                double r = Math.Clamp(NormX(p.X), _dragStartNorm.X + sMinW, 1);
-                double b = Math.Clamp(NormY(p.Y), _dragStartNorm.Y + sMinH, 1);
-                _cropNorm = FromEdges(_dragStartNorm.X, _dragStartNorm.Y, r, b);
+                if (locked)
+                {
+                    DragCornerLocked(p, _mode, normRatio, sMinW, sMinH);
+                }
+                else
+                {
+                    DragCornerFree(p, _mode, sMinW, sMinH);
+                }
                 break;
-            }
             case DragMode.New:
-            {
-                double x0 = NormX(_downPoint.X), y0 = NormY(_downPoint.Y);
-                double x1 = NormX(p.X), y1 = NormY(p.Y);
-                _cropNorm = FromEdges(
-                    Math.Min(x0, x1), Math.Min(y0, y1),
-                    Math.Max(x0, x1), Math.Max(y0, y1));
+                if (locked)
+                {
+                    DragNewLocked(p, normRatio);
+                }
+                else
+                {
+                    double x0 = NormX(_downPoint.X), y0 = NormY(_downPoint.Y);
+                    double x1 = NormX(p.X), y1 = NormY(p.Y);
+                    _cropNorm = FromEdges(
+                        Math.Min(x0, x1), Math.Min(y0, y1),
+                        Math.Max(x0, x1), Math.Max(y0, y1));
+                }
                 break;
-            }
         }
+    }
+
+    /// <summary>自由比例：拖动四角，只改变靠近指针的两条边。</summary>
+    private void DragCornerFree(Point p, DragMode mode, double minW, double minH)
+    {
+        double nx = NormX(p.X), ny = NormY(p.Y);
+        switch (mode)
+        {
+            case DragMode.Tl:
+                _cropNorm = FromEdges(
+                    Math.Clamp(nx, 0, Math.Max(0, _dragStartNorm.Right - minW)),
+                    Math.Clamp(ny, 0, Math.Max(0, _dragStartNorm.Bottom - minH)),
+                    _dragStartNorm.Right, _dragStartNorm.Bottom);
+                break;
+            case DragMode.Tr:
+                _cropNorm = FromEdges(
+                    _dragStartNorm.X,
+                    Math.Clamp(ny, 0, Math.Max(0, _dragStartNorm.Bottom - minH)),
+                    Math.Clamp(nx, Math.Min(1, _dragStartNorm.X + minW), 1),
+                    _dragStartNorm.Bottom);
+                break;
+            case DragMode.Bl:
+                _cropNorm = FromEdges(
+                    Math.Clamp(nx, 0, Math.Max(0, _dragStartNorm.Right - minW)),
+                    _dragStartNorm.Y,
+                    _dragStartNorm.Right,
+                    Math.Clamp(ny, Math.Min(1, _dragStartNorm.Y + minH), 1));
+                break;
+            case DragMode.Br:
+                _cropNorm = FromEdges(
+                    _dragStartNorm.X, _dragStartNorm.Y,
+                    Math.Clamp(nx, Math.Min(1, _dragStartNorm.X + minW), 1),
+                    Math.Clamp(ny, Math.Min(1, _dragStartNorm.Y + minH), 1));
+                break;
+        }
+    }
+
+    /// <summary>锁定比例：以对角为锚点，宽高同步变化，取水平/垂直拖动的较大者。</summary>
+    private void DragCornerLocked(Point p, DragMode mode, double normRatio, double minW, double minH)
+    {
+        bool left = mode is DragMode.Tl or DragMode.Bl;
+        bool top = mode is DragMode.Tl or DragMode.Tr;
+        double anchorX = left ? _dragStartNorm.Right : _dragStartNorm.X;
+        double anchorY = top ? _dragStartNorm.Bottom : _dragStartNorm.Y;
+        double dirX = left ? -1 : 1;
+        double dirY = top ? -1 : 1;
+
+        double dx = Math.Abs(NormX(p.X) - anchorX);
+        double dy = Math.Abs(NormY(p.Y) - anchorY);
+        double w = ClampAspectWidth(
+            Math.Max(dx, dy * normRatio), anchorX, anchorY, dirX, dirY, normRatio, minW, minH);
+        double h = w / normRatio;
+        double x0 = dirX > 0 ? anchorX : anchorX - w;
+        double y0 = dirY > 0 ? anchorY : anchorY - h;
+        _cropNorm = FromEdges(x0, y0, x0 + w, y0 + h);
+    }
+
+    /// <summary>锁定比例：从按下点向外框选，方向随指针所在象限。</summary>
+    private void DragNewLocked(Point p, double normRatio)
+    {
+        double anchorX = NormX(_downPoint.X), anchorY = NormY(_downPoint.Y);
+        double px = NormX(p.X), py = NormY(p.Y);
+        double dirX = px >= anchorX ? 1 : -1;
+        double dirY = py >= anchorY ? 1 : -1;
+        double w = ClampAspectWidth(
+            Math.Max(Math.Abs(px - anchorX), Math.Abs(py - anchorY) * normRatio),
+            anchorX, anchorY, dirX, dirY, normRatio, 0, 0);
+        double h = w / normRatio;
+        double x0 = dirX > 0 ? anchorX : anchorX - w;
+        double y0 = dirY > 0 ? anchorY : anchorY - h;
+        _cropNorm = FromEdges(x0, y0, x0 + w, y0 + h);
+    }
+
+    /// <summary>把宽度限制在锚点到图片边界之间，并满足最小尺寸。</summary>
+    private static double ClampAspectWidth(
+        double width, double anchorX, double anchorY,
+        double dirX, double dirY, double normRatio, double minW, double minH)
+    {
+        double availW = dirX > 0 ? 1 - anchorX : anchorX;
+        double availH = dirY > 0 ? 1 - anchorY : anchorY;
+        double maxW = Math.Max(0, Math.Min(availW, availH * normRatio));
+        double minAllowed = Math.Min(Math.Min(1, Math.Max(minW, minH * normRatio)), maxW);
+        return Math.Clamp(width, minAllowed, maxW);
     }
 
     private void EndDrag()
     {
-        if (_mode == DragMode.New &&
-            (_cropNorm.Width < Math.Clamp(MinSizePx / Math.Max(_imageRect.Width, 1), 0, 1) ||
-             _cropNorm.Height < Math.Clamp(MinSizePx / Math.Max(_imageRect.Height, 1), 0, 1)))
+        if (_mode == DragMode.New)
         {
-            // 点击空白或拖动距离过小：恢复原选框
-            _cropNorm = _dragStartNorm;
-            Render();
-            NotifyChanged();
+            double minW = Math.Clamp(MinSizePx / Math.Max(_imageRect.Width, 1), 0, 1);
+            double minH = Math.Clamp(MinSizePx / Math.Max(_imageRect.Height, 1), 0, 1);
+            bool tooSmall;
+            if (_aspectRatio is double ratio && ratio > 0)
+            {
+                double normRatio = ratio * _imageRect.Height / _imageRect.Width;
+                double minRatioW = Math.Min(1, Math.Max(minW, minH * normRatio));
+                tooSmall = _cropNorm.Width < minRatioW;
+            }
+            else
+            {
+                tooSmall = _cropNorm.Width < minW || _cropNorm.Height < minH;
+            }
+            if (tooSmall)
+            {
+                // 点击空白或拖动距离过小：恢复原选框
+                _cropNorm = _dragStartNorm;
+                Render();
+                NotifyChanged();
+            }
         }
         _mode = DragMode.None;
     }
@@ -331,6 +449,30 @@ public sealed class CropOverlay : Grid
     }
 
     private void NotifyChanged() => CropChanged?.Invoke(_cropNorm);
+
+    // ---------------------------------------------------------------- 比例约束
+
+    /// <summary>
+    /// 把当前选框调整为指定像素宽高比：取图片内该比例能放下的最大选框，
+    /// 保持当前选框中心，靠边时自动平移回图片内。
+    /// </summary>
+    private void FitSelectionToAspect(double pixelRatio)
+    {
+        if (!HasImage || pixelRatio <= 0) return;
+
+        // 归一化坐标下的宽高比：wn * imageW / (hn * imageH) = pixelRatio
+        double normRatio = pixelRatio * _imageRect.Height / _imageRect.Width;
+        if (double.IsNaN(normRatio) || double.IsInfinity(normRatio) || normRatio <= 0) return;
+
+        double w = normRatio >= 1 ? 1 : normRatio;
+        double h = normRatio >= 1 ? 1 / normRatio : 1;
+
+        double cx = _cropNorm.X + _cropNorm.Width / 2;
+        double cy = _cropNorm.Y + _cropNorm.Height / 2;
+        double left = Math.Clamp(cx - w / 2, 0, Math.Max(0, 1 - w));
+        double top = Math.Clamp(cy - h / 2, 0, Math.Max(0, 1 - h));
+        _cropNorm = new Rect(left, top, w, h);
+    }
 
     // ---------------------------------------------------------------- 坐标换算
 

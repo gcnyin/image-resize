@@ -30,6 +30,12 @@ public sealed partial class MainWindow : Window
     /// <summary>成功小字的自动消失计时器（全局唯一：重显消息时先 Stop 再重启，避免叠加多个计时器）。</summary>
     private DispatcherQueueTimer? _toastTimer;
 
+    /// <summary>比例锁定按钮组。</summary>
+    private ToggleButton[] _ratioButtons = Array.Empty<ToggleButton>();
+
+    /// <summary>当前比例预设：free / 1:1 / 4:3 / 3:4 / 16:9 / 9:16 / original。</summary>
+    private string _ratioTag = "free";
+
     public MainWindow()
     {
         InitializeComponent();
@@ -53,6 +59,8 @@ public sealed partial class MainWindow : Window
 
         // WinUI 运行时不接受 XAML 里的 IsChecked="True"（ToggleButton.IsChecked 赋值失败），在代码中设置
         ModeCrop.IsChecked = true;
+        _ratioButtons = new[] { RatioFree, Ratio11, Ratio43, Ratio34, Ratio169, Ratio916, RatioOriginal };
+        RatioFree.IsChecked = true;
         CropOverlay.CropChanged += _ => UpdateInfo();
 
         // AppWindow 尺寸/坐标用物理像素，需按显示缩放换算；在内容加载后取实际缩放比并居中
@@ -161,8 +169,9 @@ public sealed partial class MainWindow : Window
             _sourcePath = path;
             await ShowBitmapAsync();
             old?.Dispose();
-            CropOverlay.ResetToFull();
             SyncImageRect();
+            CropOverlay.ResetToFull();
+            UpdateOriginalRatio();
         }
         catch (Exception ex)
         {
@@ -343,6 +352,44 @@ public sealed partial class MainWindow : Window
         UpdateInfo();
     }
 
+    /// <summary>比例预设单选：再次点击已选按钮时保持选中。</summary>
+    private void Ratio_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton button) return;
+        button.IsChecked = true;
+        foreach (var other in _ratioButtons)
+        {
+            if (!ReferenceEquals(other, button)) other.IsChecked = false;
+        }
+        _ratioTag = button.Tag?.ToString() ?? "free";
+        CropOverlay.SetAspectRatio(RatioValue(_ratioTag));
+        UpdateInfo();
+    }
+
+    /// <summary>比例预设对应的像素宽高比（宽/高）；null 表示自由。</summary>
+    private double? RatioValue(string tag) => tag switch
+    {
+        "1:1" => 1.0,
+        "4:3" => 4.0 / 3.0,
+        "3:4" => 3.0 / 4.0,
+        "16:9" => 16.0 / 9.0,
+        "9:16" => 9.0 / 16.0,
+        // 原图：按摆正后的源图尺寸，而不是当前已经裁剪/缩放过的工作位图
+        "original" => _source is { SourceHeight: > 0 } s
+            ? (double)s.SourceWidth / s.SourceHeight
+            : _current is { Height: > 0 } b ? (double)b.Width / b.Height : null,
+        _ => null,
+    };
+
+    /// <summary>换图后“原图”比例需要按新图重算；其他预设比例不变。</summary>
+    private void UpdateOriginalRatio()
+    {
+        if (_ratioTag == "original")
+        {
+            CropOverlay.SetAspectRatio(RatioValue(_ratioTag));
+        }
+    }
+
     private void BtnQuick_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button b && int.TryParse(b.Tag?.ToString(), out var percent))
@@ -391,6 +438,7 @@ public sealed partial class MainWindow : Window
         Btn50.IsEnabled = enabled;
         Btn75.IsEnabled = enabled;
         PercentSlider.IsEnabled = enabled;
+        foreach (var button in _ratioButtons) button.IsEnabled = enabled;
         ModeCrop.IsEnabled = !_busy;
         ModeResize.IsEnabled = !_busy;
         UpdateInfo();
