@@ -60,15 +60,18 @@
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Text="请选择一张图片开始"/>
 
-                <!-- 模式：剪裁 / 缩放 -->
+                <!-- 模式：剪裁 / 缩放 / 旋转 -->
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <RadioButton x:Name="ModeCrop" Grid.Column="0" Content="剪裁" GroupName="Mode"
                                  HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
                     <RadioButton x:Name="ModeResize" Grid.Column="1" Content="缩放" GroupName="Mode"
+                                 HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
+                    <RadioButton x:Name="ModeRotate" Grid.Column="2" Content="旋转" GroupName="Mode"
                                  HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
                 </Grid>
 
@@ -148,6 +151,22 @@
                             Style="{ThemeResource AccentButtonStyle}"
                             Click="BtnApplyResize_Click" IsEnabled="False"
                             HorizontalAlignment="Stretch"/>
+                </StackPanel>
+
+                <!-- 旋转子面板：向左 / 向右 90°，可连续旋转 -->
+                <StackPanel x:Name="RotateControls" Spacing="8" Visibility="Collapsed">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BtnRotateLeft" Grid.Column="0" Content="向左旋转90°"
+                                Click="BtnRotateLeft_Click" IsEnabled="False"
+                                HorizontalAlignment="Stretch"/>
+                        <Button x:Name="BtnRotateRight" Grid.Column="1" Content="向右旋转90°"
+                                Click="BtnRotateRight_Click" IsEnabled="False"
+                                HorizontalAlignment="Stretch"/>
+                    </Grid>
                 </StackPanel>
 
                 <!-- 选择 / 保存：与 Android 一致放在最底部一行 -->

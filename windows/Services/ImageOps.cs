@@ -1,8 +1,9 @@
 using SkiaSharp;
+using System.Runtime.InteropServices;
 
 namespace ImageResize.Services;
 
-/// <summary>缩放与按百分比缩小操作。</summary>
+/// <summary>缩放、裁剪与旋转操作。</summary>
 public static class ImageOps
 {
     private static readonly SKSamplingOptions LinearSampling =
@@ -48,6 +49,41 @@ public static class ImageOps
         if (copy == null) throw new InvalidOperationException("裁剪失败");
         sub.Dispose();
         return copy;
+    }
+
+    /// <summary>
+    /// 顺时针或逆时针旋转 90°。只做像素重排，不插值、不改变像素内容；
+    /// 结果宽高互换。
+    /// </summary>
+    public static SKBitmap Rotate(SKBitmap src, bool clockwise)
+    {
+        int srcW = src.Width;
+        int srcH = src.Height;
+        int bpp = src.Info.BytesPerPixel;
+        int srcStride = src.RowBytes;
+
+        var dst = new SKBitmap(new SKImageInfo(srcH, srcW, src.ColorType, src.AlphaType));
+        int dstStride = dst.RowBytes;
+
+        var srcBytes = new byte[srcH * srcStride];
+        Marshal.Copy(src.GetPixels(), srcBytes, 0, srcBytes.Length);
+        var dstBytes = new byte[srcW * dstStride];
+
+        for (int y = 0; y < srcH; y++)
+        {
+            int srcRow = y * srcStride;
+            for (int x = 0; x < srcW; x++)
+            {
+                // 顺时针：源 (x,y) → 目标 (srcH-1-y, x)；逆时针：→ (y, srcW-1-x)
+                int dstIndex = clockwise
+                    ? x * dstStride + (srcH - 1 - y) * bpp
+                    : (srcW - 1 - x) * dstStride + y * bpp;
+                Buffer.BlockCopy(srcBytes, srcRow + x * bpp, dstBytes, dstIndex, bpp);
+            }
+        }
+
+        Marshal.Copy(dstBytes, 0, dst.GetPixels(), dstBytes.Length);
+        return dst;
     }
 
     /// <summary>逐级 1/2 下采样，直到最长边不超过 <paramref name="maxDim"/>。</summary>

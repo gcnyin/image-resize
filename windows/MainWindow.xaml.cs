@@ -18,7 +18,7 @@ namespace ImageResize;
 /// <summary>界面与编辑流程编排（对应参考应用 MainActivity）。</summary>
 public sealed partial class MainWindow : Window
 {
-    /// <summary>当前编辑中的位图（加载 → 剪裁/缩放循环替换）。</summary>
+    /// <summary>当前编辑中的位图（加载 → 剪裁/缩放/旋转循环替换）。</summary>
     private SkiaSharp.SKBitmap? _current;
 
     /// <summary>本次加载的源图片信息。</summary>
@@ -184,7 +184,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ---------------------------------------------------------------- 剪裁 / 缩放
+    // ---------------------------------------------------------------- 剪裁 / 缩放 / 旋转
 
     private void BtnApplyCrop_Click(object sender, RoutedEventArgs e)
     {
@@ -209,6 +209,17 @@ public sealed partial class MainWindow : Window
             return;
         }
         RunImageOp("缩放", bmp => ImageOps.ScaleByPercent(bmp, percent));
+    }
+
+    private void BtnRotateLeft_Click(object sender, RoutedEventArgs e) => Rotate(clockwise: false);
+
+    private void BtnRotateRight_Click(object sender, RoutedEventArgs e) => Rotate(clockwise: true);
+
+    private void Rotate(bool clockwise)
+    {
+        if (_current == null) return;
+        RunImageOp(clockwise ? "顺时针旋转" : "逆时针旋转",
+            bmp => ImageOps.Rotate(bmp, clockwise));
     }
 
     private async void RunImageOp(string name, Func<SkiaSharp.SKBitmap, SkiaSharp.SKBitmap> op)
@@ -422,18 +433,23 @@ public sealed partial class MainWindow : Window
     {
         bool has = _current != null;
         bool cropMode = ModeCrop.IsChecked == true;
+        bool resizeMode = ModeResize.IsChecked == true;
+        bool rotateMode = ModeRotate.IsChecked == true;
         bool enabled = has && !_busy;
 
         EmptyHint.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         CropOverlay.Visibility = has && cropMode ? Visibility.Visible : Visibility.Collapsed;
         CropControls.Visibility = has && cropMode ? Visibility.Visible : Visibility.Collapsed;
-        ResizeControls.Visibility = has && !cropMode ? Visibility.Visible : Visibility.Collapsed;
+        ResizeControls.Visibility = has && resizeMode ? Visibility.Visible : Visibility.Collapsed;
+        RotateControls.Visibility = has && rotateMode ? Visibility.Visible : Visibility.Collapsed;
 
         CropOverlay.IsHitTestVisible = has && cropMode && !_busy;
         BtnSave.IsEnabled = enabled;
         BtnFull.IsEnabled = enabled;
         BtnApplyCrop.IsEnabled = enabled;
         BtnApplyResize.IsEnabled = enabled;
+        BtnRotateLeft.IsEnabled = enabled;
+        BtnRotateRight.IsEnabled = enabled;
         Btn25.IsEnabled = enabled;
         Btn50.IsEnabled = enabled;
         Btn75.IsEnabled = enabled;
@@ -441,6 +457,7 @@ public sealed partial class MainWindow : Window
         foreach (var button in _ratioButtons) button.IsEnabled = enabled;
         ModeCrop.IsEnabled = !_busy;
         ModeResize.IsEnabled = !_busy;
+        ModeRotate.IsEnabled = !_busy;
         UpdateInfo();
     }
 
@@ -460,6 +477,11 @@ public sealed partial class MainWindow : Window
             int cw = Math.Max(1, (int)Math.Round(n.Width * bmp.Width));
             int ch = Math.Max(1, (int)Math.Round(n.Height * bmp.Height));
             InfoText.Text = $"{bmp.Width}×{bmp.Height} · 选区 {cw}×{ch}" +
+                            $" · 原图 {img.SourceWidth}×{img.SourceHeight} {label}";
+        }
+        else if (ModeRotate.IsChecked == true)
+        {
+            InfoText.Text = $"旋转模式 · 当前 {bmp.Width}×{bmp.Height}" +
                             $" · 原图 {img.SourceWidth}×{img.SourceHeight} {label}";
         }
         else
