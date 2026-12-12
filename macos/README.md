@@ -12,6 +12,7 @@ Windows 桌面图片小工具 [image-resize-win](../windows) 的 macOS 版（Swi
 - **加载**：自动按 EXIF 摆正方向；最长边超过 4096px 的工作区自动降采样。
 - **格式保持**：按文件头魔数嗅探 JPEG/PNG/WebP/HEIF，保存保持原格式。
 - **桌面化**：文件选择/另存为对话框（默认原格式单选）、拖放打开、命令行 `ImageResize 图片路径` 直接打开、深浅色跟随系统。
+- **窗口材质**：桌面透过整窗背景模糊显示。使用 Xcode 26 或更新版本打包后，macOS 26 及以上还会显示 Liquid Glass 编辑面板与操作提示。
 
 ## 与 Windows 版的差异
 
@@ -34,7 +35,7 @@ swift build
 ```
 
 - 单工程无 Xcode 项目文件，SPM 直出可执行文件。
-- GUI 开发迭代建议直接打 bundle（见下），`swift run` 裸进程窗口行为不完整。
+- 验证 Liquid Glass 和系统控件外观时请运行打包后的 `.app`（见下）。`swift run` 启动的裸进程窗口行为不完整。
 
 ## 测试
 

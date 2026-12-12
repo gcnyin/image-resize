@@ -47,6 +47,15 @@ final class ImageResizeTests: XCTestCase {
         XCTAssertTrue(CGImageDestinationFinalize(dest))
     }
 
+    // ---------------------------------------------------------------- Panels
+
+    func testDefaultExportNameUsesOnlySourceFilename() {
+        XCTAssertEqual(Panels.defaultExportName(sourcePath: "/tmp/原图.v2/风景 01.png"), "风景 01-edit")
+        XCTAssertEqual(Panels.defaultExportName(sourcePath: "photos/IMG.2026.webp"), "IMG.2026-edit")
+        XCTAssertEqual(Panels.defaultExportName(sourcePath: "photos/IMG"), "IMG-edit")
+        XCTAssertEqual(Panels.defaultExportName(sourcePath: nil), "image-edit")
+    }
+
     // ---------------------------------------------------------------- ImageFormat
 
     func testSniffMagicNumbers() {

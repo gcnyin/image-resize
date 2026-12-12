@@ -1,17 +1,32 @@
 import AppKit
 import SwiftUI
 
-/// 全窗背景材质：对应 Windows 版的 Mica —— 桌面在窗口后方模糊透出，图片直接铺在材质上，
-/// 不再有画布自己的纯色底。
-///
-/// 关键点：`NSVisualEffectView` 必须由 SwiftUI 托管（不可手动插入到 `window.contentView` /
-/// `AppKitWindowHostingView` 中，否则外部 subview 的 backing layer 会被排在 SwiftUI 的
-/// `CALayer` 之上并遮挡全部界面）。配合 `.safeAreaInset` 之后的 `.ignoresSafeArea()`，
-/// 标题栏与内容区共用同一块全窗材质，没有分隔线或色带。
-struct WindowMaterialBackground: NSViewRepresentable {
+extension View {
+    @ViewBuilder
+    func withWindowMaterial() -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            // 由窗口容器承载模糊层，和标题栏使用同一个背景。
+            containerBackground(for: .window) {
+                WindowMaterialBackground(material: .sidebar)
+            }
+        } else {
+            background { WindowMaterialBackground().ignoresSafeArea() }
+        }
+        #else
+        background { WindowMaterialBackground().ignoresSafeArea() }
+        #endif
+    }
+}
+
+/// 取样窗口后方的内容，让桌面透过全窗材质模糊显示。
+/// 由 SwiftUI 托管 AppKit 材质，确保模糊层位于画布下方。
+private struct WindowMaterialBackground: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .underWindowBackground
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let effect = MaterialView()
-        effect.material = .underWindowBackground
+        effect.material = material
         effect.blendingMode = .behindWindow
         effect.state = .followsWindowActiveState
         return effect

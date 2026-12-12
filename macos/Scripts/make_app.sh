@@ -5,8 +5,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG=${1:-release}
-swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)"
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+set -- -c "$CONFIG"
+if [ "${SDK_VERSION%%.*}" -ge 26 ]; then
+  # Swift Build 可能把链接 SDK 记为部署目标，影响系统对 Liquid Glass 的启用。
+  MIN_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Resources/Info.plist)"
+  set -- "$@" -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_VERSION" -Xlinker "$SDK_VERSION"
+fi
+swift build "$@"
+BIN="$(swift build "$@" --show-bin-path)"
 
 APP="build/ImageResize.app"
 rm -rf "$APP"

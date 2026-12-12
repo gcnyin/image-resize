@@ -43,10 +43,7 @@ struct MainWindowView: View {
             canvas
             bottomPanel
         }
-        // 去掉顶栏后不再需要给红绿灯让位的 safeAreaInset：窗口标题栏区域（含红绿灯）直接
-        // 悬浮在画布上，画布可多出约一行高度。窗口拖动仍由系统标题栏区域负责。
-        // 全窗材质（对应 Win 版 Mica）：忽略安全区覆盖标题栏，并保持在 SwiftUI 内容图层下方
-        .background { WindowMaterialBackground().ignoresSafeArea() }
+        .withWindowMaterial()
         .onAppear {
             if let path = initialPath, current == nil {
                 loadAsync(path)
@@ -60,7 +57,7 @@ struct MainWindowView: View {
         GeometryReader { geo in
             let fit = fittedRect(canvas: geo.size)
             ZStack {
-                // 透明命中层：只用来接收拖放，不绘制任何底色（图片背后是窗口材质）
+                // 透明命中层接收拖放，让图片直接显示在窗口背景上。
                 Color.clear.contentShape(Rectangle())
                 if let cg = current {
                     Image(decorative: cg, scale: 1)
@@ -68,7 +65,8 @@ struct MainWindowView: View {
                         .frame(width: fit.width, height: fit.height)
                         .id(cg)
                 } else {
-                    Text("请选择一张图片开始").foregroundStyle(.secondary)
+                    Text(LiquidGlass.isAvailable ? "请选择或拖入一张图片" : "请选择一张图片开始")
+                        .foregroundStyle(.secondary)
                 }
                 if current != nil && mode == .crop && !busy {
                     CropOverlay(imageRect: fit, cropNorm: $cropNorm, aspect: normalizedCropAspect)
@@ -84,27 +82,99 @@ struct MainWindowView: View {
             }
         }
         .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        // 提示条悬浮在画布右下角（对应 Windows 系统通知），不参与布局；
-        // 只覆盖画布区，不压住底部面板最底一行的「保存」按钮。
+        // 提示条只覆盖画布区，避免挡住底部控件或接管裁剪手势。
         .overlay(alignment: .bottomTrailing) {
             feedbackBanner
-                .fixedSize()
                 .padding(.bottom, 8)
                 .padding(.trailing, 8)
+                .allowsHitTesting(false)
         }
     }
 
     // ---------------------------------------------------------------- 底部面板
 
+    @ViewBuilder
     private var bottomPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(infoText)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+        if LiquidGlass.isAvailable {
+            panelContents
+                .padding(16)
+                .liquidGlassSurface(cornerRadius: 24)
+                .frame(maxWidth: current == nil ? 460 : Self.panelMaxWidth + 32)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+        } else {
+            panelContents
+                .frame(maxWidth: Self.panelMaxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+                .overlay(alignment: .top) { Divider() }
+        }
+    }
 
-            // 模式：三等分按钮（对应 Windows 的三列 RadioButton / Android 的 RadioGroup）
+    private var panelContents: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if LiquidGlass.isAvailable {
+                HStack(spacing: 8) {
+                    modeControls.frame(width: 232)
+                    Spacer(minLength: 12)
+                    fileControls
+                }
+                if current != nil {
+                    Divider()
+                    editControls
+                    imageInfo
+                }
+            } else {
+                imageInfo
+                modeControls
+                editControls
+                fileControls
+            }
+        }
+    }
+
+    private var imageInfo: some View {
+        Text(infoText)
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private var editControls: some View {
+        switch mode {
+        case .crop:
+            cropControls
+        case .resize:
+            resizeControls
+        case .rotate:
+            rotateControls
+        }
+    }
+
+    private var fileControls: some View {
+        HStack(spacing: 8) {
+            panelButton("选择图片", prominent: LiquidGlass.isAvailable && current == nil, action: openPanel)
+                .disabled(busy)
+            panelButton("保存", prominent: !LiquidGlass.isAvailable || current != nil, action: saveAsync)
+                .disabled(current == nil || busy)
+        }
+    }
+
+    @ViewBuilder
+    private var modeControls: some View {
+        if LiquidGlass.isAvailable {
+            Picker("编辑模式", selection: $mode) {
+                ForEach(EditMode.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.large)
+            .disabled(busy)
+        } else {
             HStack(spacing: 8) {
                 ForEach(EditMode.allCases) { item in
                     Button(item.title) { mode = item }
@@ -112,71 +182,90 @@ struct MainWindowView: View {
                         .disabled(busy)
                 }
             }
-
-            switch mode {
-            case .crop:
-                cropControls
-            case .resize:
-                resizeControls
-            case .rotate:
-                rotateControls
-            }
-
-            // 选择 / 保存：与 Android 一致放在面板最底一行
-            HStack(spacing: 8) {
-                Button("选择图片") { openPanel() }
-                    .buttonStyle(PanelButtonStyle())
-                    .disabled(busy)
-                Button("保存") { saveAsync() }
-                    .buttonStyle(PanelButtonStyle(prominent: true))
-                    .disabled(current == nil || busy)
-            }
         }
-        // 内容限宽：窗口再宽，控制区也不会被拉成一整条超长按钮（与 Windows 版 MaxWidth=720 对齐），
-        // 居中显示；窗口窄于限宽时自动退化为满宽。
-        .frame(maxWidth: Self.panelMaxWidth, alignment: .leading)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
-        .overlay(alignment: .top) { Divider() }
+    }
+
+    @ViewBuilder
+    private func panelButton(
+        _ title: String,
+        prominent: Bool = false,
+        stretch: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        if LiquidGlass.isAvailable {
+            let button = Button(action: action) {
+                Text(title).fixedSize()
+            }
+            .controlSize(.large)
+            if prominent {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.bordered)
+            }
+        } else {
+            Button(title, action: action)
+                .buttonStyle(PanelButtonStyle(prominent: prominent, stretch: stretch))
+        }
     }
 
     private var cropControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let layout = LiquidGlass.isAvailable
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return layout {
             HStack(spacing: 5) {
                 Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
-                ForEach(CropAspectRatio.allCases) { ratio in
-                    Button(ratio.title) { selectCropRatio(ratio) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12))
-                        .padding(.horizontal, 6)
-                        .frame(height: 24)
-                        .background(
-                            cropRatio == ratio ? Color.accentColor.opacity(0.18) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 5)
-                        )
-                        .disabled(current == nil || busy)
-                }
+                cropRatioControls
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                Button("全图") {
+                panelButton("全图", stretch: false) {
                     cropRatio = .free
                     resetCropSelection()
                 }
-                .buttonStyle(PanelButtonStyle(stretch: false))
                 .disabled(current == nil || busy)
-                Button("应用剪裁") { applyCrop() }
-                    .buttonStyle(PanelButtonStyle(prominent: true))
+                panelButton("应用剪裁", prominent: true, action: applyCrop)
+                    .disabled(current == nil || busy)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var cropRatioControls: some View {
+        if LiquidGlass.isAvailable {
+            Picker("剪裁比例", selection: Binding(get: { cropRatio }, set: selectCropRatio)) {
+                ForEach(CropAspectRatio.allCases) { ratio in
+                    Text(ratio.title).tag(ratio)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(current == nil || busy)
+        } else {
+            ForEach(CropAspectRatio.allCases) { ratio in
+                Button(ratio.title) { selectCropRatio(ratio) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 6)
+                    .frame(height: 24)
+                    .background(
+                        cropRatio == ratio ? Color.accentColor.opacity(0.18) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 5)
+                    )
                     .disabled(current == nil || busy)
             }
         }
     }
 
     private var resizeControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let layout = LiquidGlass.isAvailable
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return layout {
             HStack(spacing: 8) {
                 Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
-                Slider(value: $percent, in: 10...100)
+                Slider(value: $percent, in: 10...100) { Text("缩放比例") }
+                    .labelsHidden()
                     .disabled(current == nil || busy)
                 Text("\(Int(percent))%")
                     .font(.system(size: 14))
@@ -185,24 +274,20 @@ struct MainWindowView: View {
             }
             HStack(spacing: 8) {
                 ForEach([25, 50, 75], id: \.self) { p in
-                    Button("\(p)%") { percent = Double(p) }
-                        .buttonStyle(PanelButtonStyle())
+                    panelButton("\(p)%") { percent = Double(p) }
                         .disabled(current == nil || busy)
                 }
             }
-            Button("应用缩放") { applyResize() }
-                .buttonStyle(PanelButtonStyle(prominent: true))
+            panelButton("应用缩放", prominent: true, action: applyResize)
                 .disabled(current == nil || busy)
         }
     }
 
     private var rotateControls: some View {
         HStack(spacing: 8) {
-            Button("↺ 向左90°") { rotate(clockwise: false) }
-                .buttonStyle(PanelButtonStyle())
+            panelButton("↺ 向左90°") { rotate(clockwise: false) }
                 .disabled(current == nil || busy)
-            Button("↻ 向右90°") { rotate(clockwise: true) }
-                .buttonStyle(PanelButtonStyle())
+            panelButton("↻ 向右90°") { rotate(clockwise: true) }
                 .disabled(current == nil || busy)
         }
     }
@@ -210,20 +295,27 @@ struct MainWindowView: View {
     @ViewBuilder
     private var feedbackBanner: some View {
         if let fb = feedback {
-            HStack(spacing: 6) {
+            let label = HStack(spacing: 6) {
                 Circle().fill(fb.severity.color).frame(width: 8, height: 8)
-                Text(fb.message).font(.system(size: 12))
+                Text(fb.message)
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            // 宽度完全由文字撑开，不再固定比例或截断
-            .fixedSize(horizontal: true, vertical: false)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(fb.severity.color.opacity(0.35), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+
+            Group {
+                if LiquidGlass.isAvailable {
+                    label.liquidGlassSurface(cornerRadius: 16)
+                } else {
+                    label.background(.thinMaterial, in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(fb.severity.color.opacity(0.35), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                }
+            }
             .transition(.opacity)
         }
     }
@@ -361,8 +453,7 @@ struct MainWindowView: View {
         case .jpeg, .unknown: choiceLabel = "JPEG 图片"; ext = "jpg"
         }
 
-        let stem = sourcePath.map { ($0 as NSString).deletingPathExtension } ?? "image"
-        guard let path = Panels.pickSavePath(suggestedStem: stem, ext: ext, label: choiceLabel) else { return }
+        guard let path = Panels.pickSavePath(sourcePath: sourcePath, ext: ext, label: choiceLabel) else { return }
 
         busy = true
         Task {
