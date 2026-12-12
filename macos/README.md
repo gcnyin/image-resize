@@ -72,7 +72,7 @@ macos/
 ├── Package.swift              # SPM 清单（Clibwebp + ImageResize + 测试）
 ├── Sources/ImageResize/
 │   ├── ImageResizeApp.swift   # 入口：窗口尺寸、命令行参数
-│   ├── MainWindow.swift       # 顶栏/画布/底部面板、加载与编辑流程编排
+│   ├── MainWindow.swift       # 画布/底部面板（操作入口全在底部）、加载与编辑流程编排
 │   ├── Views/CropOverlay.swift# 裁剪覆盖层（手势 + Canvas 直绘，支持比例锁定）
 │   ├── Models/
 │   │   ├── LoadedImage.swift

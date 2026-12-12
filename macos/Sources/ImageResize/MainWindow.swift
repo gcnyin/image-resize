@@ -40,41 +40,18 @@ struct MainWindowView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
             canvas
             bottomPanel
         }
-        // fullSizeContentView 后内容延伸到标题栏：把 header 压到红绿灯下方
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 6) }
-        // 全窗材质（对应 Win 版 Mica）：放在 safeAreaInset 之后并忽略安全区，覆盖标题栏且保持在 SwiftUI 内容图层下方
+        // 去掉顶栏后不再需要给红绿灯让位的 safeAreaInset：窗口标题栏区域（含红绿灯）直接
+        // 悬浮在画布上，画布可多出约一行高度。窗口拖动仍由系统标题栏区域负责。
+        // 全窗材质（对应 Win 版 Mica）：忽略安全区覆盖标题栏，并保持在 SwiftUI 内容图层下方
         .background { WindowMaterialBackground().ignoresSafeArea() }
-        // 提示条悬浮在窗口右下角（对应 Windows 系统通知），不参与布局
-        .overlay(alignment: .bottomTrailing) {
-            feedbackBanner
-                .fixedSize()
-                .padding(.bottom, 16)
-                .padding(.trailing, 16)
-        }
         .onAppear {
             if let path = initialPath, current == nil {
                 loadAsync(path)
             }
         }
-    }
-
-    // ---------------------------------------------------------------- 顶栏
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text("图片工具").font(.system(size: 18, weight: .semibold))
-            Spacer()
-            Button("选择图片") { openPanel() }
-                .disabled(busy)
-            Button("保存") { saveAsync() }
-                .buttonStyle(.borderedProminent)
-                .disabled(current == nil || busy)
-        }
-        .padding(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
     }
 
     // ---------------------------------------------------------------- 画布
@@ -107,47 +84,64 @@ struct MainWindowView: View {
             }
         }
         .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        // 提示条悬浮在画布右下角（对应 Windows 系统通知），不参与布局；
+        // 只覆盖画布区，不压住底部面板最底一行的「保存」按钮。
+        .overlay(alignment: .bottomTrailing) {
+            feedbackBanner
+                .fixedSize()
+                .padding(.bottom, 8)
+                .padding(.trailing, 8)
+        }
     }
 
     // ---------------------------------------------------------------- 底部面板
 
     private var bottomPanel: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(infoText)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            HStack(spacing: 12) {
-                Picker("", selection: $mode) {
-                    ForEach(EditMode.allCases) { item in
-                        Text(item.title).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .disabled(busy)
-                .labelsHidden()
 
-                Divider().frame(height: 26)
-
-                switch mode {
-                case .crop:
-                    cropControls
-                case .resize:
-                    resizeControls
-                case .rotate:
-                    rotateControls
+            // 模式：三等分按钮（对应 Windows 的三列 RadioButton / Android 的 RadioGroup）
+            HStack(spacing: 8) {
+                ForEach(EditMode.allCases) { item in
+                    Button(item.title) { mode = item }
+                        .buttonStyle(ModeCellStyle(selected: mode == item))
+                        .disabled(busy)
                 }
-                Spacer()
+            }
+
+            switch mode {
+            case .crop:
+                cropControls
+            case .resize:
+                resizeControls
+            case .rotate:
+                rotateControls
+            }
+
+            // 选择 / 保存：与 Android 一致放在面板最底一行
+            HStack(spacing: 8) {
+                Button("选择图片") { openPanel() }
+                    .buttonStyle(PanelButtonStyle())
+                    .disabled(busy)
+                Button("保存") { saveAsync() }
+                    .buttonStyle(PanelButtonStyle(prominent: true))
+                    .disabled(current == nil || busy)
             }
         }
-        .padding(EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16))
+        // 内容限宽：窗口再宽，控制区也不会被拉成一整条超长按钮（与 Windows 版 MaxWidth=720 对齐），
+        // 居中显示；窗口窄于限宽时自动退化为满宽。
+        .frame(maxWidth: Self.panelMaxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
         .overlay(alignment: .top) { Divider() }
     }
 
     private var cropControls: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
                 ForEach(CropAspectRatio.allCases) { ratio in
@@ -162,42 +156,53 @@ struct MainWindowView: View {
                         )
                         .disabled(current == nil || busy)
                 }
+                Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
                 Button("全图") {
                     cropRatio = .free
                     resetCropSelection()
                 }
+                .buttonStyle(PanelButtonStyle(stretch: false))
                 .disabled(current == nil || busy)
                 Button("应用剪裁") { applyCrop() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PanelButtonStyle(prominent: true))
                     .disabled(current == nil || busy)
             }
         }
     }
 
     private var resizeControls: some View {
-        HStack(spacing: 8) {
-            Slider(value: $percent, in: 10...100)
-                .frame(width: 220)
-                .disabled(current == nil || busy)
-            Text("\(Int(percent))%").font(.system(size: 16)).frame(minWidth: 46)
-            ForEach([25, 50, 75], id: \.self) { p in
-                Button("\(p)%") { percent = Double(p) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
+                Slider(value: $percent, in: 10...100)
                     .disabled(current == nil || busy)
+                Text("\(Int(percent))%")
+                    .font(.system(size: 14))
+                    .monospacedDigit()
+                    .frame(minWidth: 46, alignment: .trailing)
+            }
+            HStack(spacing: 8) {
+                ForEach([25, 50, 75], id: \.self) { p in
+                    Button("\(p)%") { percent = Double(p) }
+                        .buttonStyle(PanelButtonStyle())
+                        .disabled(current == nil || busy)
+                }
             }
             Button("应用缩放") { applyResize() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PanelButtonStyle(prominent: true))
                 .disabled(current == nil || busy)
         }
     }
 
     private var rotateControls: some View {
         HStack(spacing: 8) {
-            Text("旋转").font(.system(size: 12)).foregroundStyle(.secondary)
             Button("↺ 向左90°") { rotate(clockwise: false) }
+                .buttonStyle(PanelButtonStyle())
                 .disabled(current == nil || busy)
             Button("↻ 向右90°") { rotate(clockwise: true) }
+                .buttonStyle(PanelButtonStyle())
                 .disabled(current == nil || busy)
         }
     }
@@ -397,6 +402,10 @@ struct MainWindowView: View {
     /// 外扩部分会恰好落在覆盖层边界上被裁切（表现为左右或上下边框"缺半条"）。
     private static let canvasInset: CGFloat = 12
 
+    /// 底部面板内容的最大宽度：窗口再宽也不把按钮拉成一整条超长条，
+    /// 与 Windows 版底部面板的 `MaxWidth=720` 对齐；窗口更窄时自然退化为满宽。
+    private static let panelMaxWidth: CGFloat = 720
+
     /// 计算位图在画布中的实际显示区域（fitCenter + 四周留边），同步给剪裁覆盖层。
     private func fittedRect(canvas size: CGSize) -> CGRect {
         guard let bmp = current, size.width > 0, size.height > 0 else { return .zero }
@@ -416,5 +425,91 @@ extension MainWindowView.Severity {
         case .success: return .green
         case .error: return .red
         }
+    }
+}
+
+// MARK: - 底部面板控件样式
+
+/// 底部面板里的块状按钮：拉伸版占满同行可用宽度，非拉伸版按内容宽度。
+/// 观感对齐 Windows 版底部整行按钮（圆角矩形 + 细描边，主操作使用强调色）。
+private struct PanelButtonStyle: ButtonStyle {
+    var prominent = false
+    var stretch = true
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13))
+            .lineLimit(1)
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, stretch ? 0 : 14)
+            .frame(maxWidth: stretch ? .infinity : nil, minHeight: 30)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(backgroundColor(pressed: configuration.isPressed))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(borderColor, lineWidth: 1)
+            )
+    }
+
+    private func backgroundColor(pressed: Bool) -> Color {
+        guard isEnabled else { return Color.primary.opacity(0.04) }
+        if prominent { return Color.accentColor.opacity(pressed ? 0.85 : 1) }
+        return Color.primary.opacity(pressed ? 0.14 : 0.07)
+    }
+
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary }
+        return prominent ? .white : .primary
+    }
+
+    private var borderColor: Color {
+        if prominent { return .clear }
+        return Color.primary.opacity(isEnabled ? 0.12 : 0.06)
+    }
+}
+
+/// 模式切换的三等分按钮：选中项用强调色底 + 强调色文字，
+/// 对应 Windows 版三列 RadioButton / Android 版 RadioGroup 的观感。
+private struct ModeCellStyle: ButtonStyle {
+    var selected = false
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: selected ? .semibold : .regular))
+            .lineLimit(1)
+            .foregroundStyle(textColor)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(fillColor(pressed: configuration.isPressed))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(strokeColor, lineWidth: 1)
+            )
+    }
+
+    private var textColor: Color {
+        if !isEnabled { return .secondary }
+        return selected ? .accentColor : .primary
+    }
+
+    private func fillColor(pressed: Bool) -> Color {
+        if selected { return Color.accentColor.opacity(isEnabled ? 0.15 : 0.08) }
+        return Color.primary.opacity(pressed ? 0.12 : 0.05)
+    }
+
+    private var strokeColor: Color {
+        selected
+            ? Color.accentColor.opacity(isEnabled ? 0.35 : 0.2)
+            : Color.primary.opacity(0.10)
     }
 }
