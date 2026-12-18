@@ -2,13 +2,11 @@ package com.gcnyin.imagetool
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.view.ContextThemeWrapper
-import android.view.LayoutInflater
 import android.view.View
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -31,8 +29,8 @@ class ThemeScreenshotTest {
     fun dark() = render("dark")
 
     private fun render(tag: String) {
-        val ctx = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_ImageTool)
-        val root = LayoutInflater.from(ctx).inflate(R.layout.activity_main, null)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = activity.findViewById<View>(android.R.id.content)
         val width = 1080
         val height = 2340
         root.measure(

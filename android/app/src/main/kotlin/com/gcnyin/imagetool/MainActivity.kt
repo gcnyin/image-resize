@@ -2,6 +2,7 @@ package com.gcnyin.imagetool
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -9,6 +10,7 @@ import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.text.parseAsHtml
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -65,6 +67,9 @@ class MainActivity : AppCompatActivity() {
         binding.seekPercent.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 binding.tvPercent.text = getString(R.string.percent_value, progress)
+                binding.btn25.isSelected = progress == 25
+                binding.btn50.isSelected = progress == 50
+                binding.btn75.isSelected = progress == 75
                 updateInfo()
             }
 
@@ -300,6 +305,12 @@ class MainActivity : AppCompatActivity() {
         val has = current != null
         val cropMode = binding.rbCrop.isChecked
         val resizeMode = binding.rbResize.isChecked
+        binding.btnPick.isActivated = !has
+        binding.btnSave.isActivated = has
+        for (mode in listOf(binding.rbCrop, binding.rbResize, binding.rbRotate)) {
+            mode.typeface = if (mode.isChecked) Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                else Typeface.DEFAULT
+        }
         binding.tvEmpty.visibility = if (has) View.GONE else View.VISIBLE
         binding.cropOverlay.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.cropControls.visibility = if (has && cropMode) View.VISIBLE else View.GONE
@@ -362,7 +373,7 @@ class MainActivity : AppCompatActivity() {
                     img.sourceWidth,
                     img.sourceHeight,
                     label,
-                )
+                ).parseAsHtml()
             }
 
             binding.rbResize.isChecked -> {
@@ -379,7 +390,7 @@ class MainActivity : AppCompatActivity() {
                     img.sourceWidth,
                     img.sourceHeight,
                     label,
-                )
+                ).parseAsHtml()
             }
 
             else -> binding.tvInfo.text = getString(
@@ -389,7 +400,7 @@ class MainActivity : AppCompatActivity() {
                 img.sourceWidth,
                 img.sourceHeight,
                 label,
-            )
+            ).parseAsHtml()
         }
     }
 

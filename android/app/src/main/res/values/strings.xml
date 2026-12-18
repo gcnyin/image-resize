@@ -34,9 +34,9 @@
     <string name="operation_failed">%1$s 失败：%2$s</string>
     <string name="save_failed">保存失败：%1$s</string>
     <string name="saved_to_gallery">已保存到相册：%1$s（%2$d KB）</string>
-    <string name="info_crop">当前 %1$d×%2$d · 剪裁区域 %3$d×%4$d · 原图 %5$d×%6$d %7$s</string>
-    <string name="info_resize">比例 %1$d%%：%2$d×%3$d → %4$d×%5$d · 原图 %6$d×%7$d %8$s</string>
-    <string name="info_rotate">旋转模式 · 当前 %1$d×%2$d · 原图 %3$d×%4$d %5$s</string>
+    <string name="info_crop">当前 %1$d×%2$d · 剪裁区域 &lt;b&gt;%3$d×%4$d&lt;/b&gt; · 原图 %5$d×%6$d %7$s</string>
+    <string name="info_resize">比例 %1$d%%：%2$d×%3$d → &lt;b&gt;%4$d×%5$d&lt;/b&gt; · 原图 %6$d×%7$d %8$s</string>
+    <string name="info_rotate">旋转模式 · 当前 &lt;b&gt;%1$d×%2$d&lt;/b&gt; · 原图 %3$d×%4$d %5$s</string>
     <string name="format_jpeg">JPEG</string>
     <string name="format_png">PNG</string>
     <string name="format_webp">WebP</string>

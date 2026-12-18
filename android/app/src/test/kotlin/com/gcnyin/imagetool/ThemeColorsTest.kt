@@ -55,6 +55,7 @@ class ThemeColorsTest {
     @Config(qualifiers = "+notnight")
     fun lightPalette_isLightAndReadable() {
         val ctx = app()
+        assertTrue(contrast(color(ctx, R.color.on_primary), color(ctx, R.color.primary)) >= 4.5)
         val panel = color(ctx, R.color.panel_bg)
         val canvas = color(ctx, R.color.canvas_bg)
 
@@ -65,7 +66,7 @@ class ThemeColorsTest {
         assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), canvas) >= 4.5)
         assertTrue(
             "比例按钮选中文字对比度不足",
-            contrast(color(ctx, R.color.ratio_option_selected_text), color(ctx, R.color.primary)) >= 4.5,
+            contrast(color(ctx, R.color.accent_text), color(ctx, R.color.button_tonal)) >= 4.5,
         )
     }
 
@@ -73,6 +74,7 @@ class ThemeColorsTest {
     @Config(qualifiers = "+night")
     fun darkPalette_isDarkAndReadable() {
         val ctx = app()
+        assertTrue(contrast(color(ctx, R.color.on_primary), color(ctx, R.color.primary)) >= 4.5)
         val panel = color(ctx, R.color.panel_bg)
         val canvas = color(ctx, R.color.canvas_bg)
 
@@ -83,7 +85,7 @@ class ThemeColorsTest {
         assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), panel) >= 4.5)
         assertTrue(
             "比例按钮选中文字对比度不足",
-            contrast(color(ctx, R.color.ratio_option_selected_text), color(ctx, R.color.primary)) >= 4.5,
+            contrast(color(ctx, R.color.accent_text), color(ctx, R.color.button_tonal)) >= 4.5,
         )
     }
 
@@ -97,7 +99,7 @@ class ThemeColorsTest {
         val panel = root.findViewById<View>(R.id.panel)
         assertEquals(color(ctx, R.color.panel_bg), (panel.background as ColorDrawable).color)
         assertEquals(
-            color(ctx, R.color.text_primary),
+            color(ctx, R.color.accent_text),
             root.findViewById<TextView>(R.id.tvPercent).currentTextColor,
         )
         assertEquals(
@@ -117,7 +119,7 @@ class ThemeColorsTest {
         val panel = root.findViewById<View>(R.id.panel)
         assertEquals(color(ctx, R.color.panel_bg), (panel.background as ColorDrawable).color)
         assertEquals(
-            color(ctx, R.color.text_primary),
+            color(ctx, R.color.accent_text),
             root.findViewById<TextView>(R.id.tvPercent).currentTextColor,
         )
         assertEquals(

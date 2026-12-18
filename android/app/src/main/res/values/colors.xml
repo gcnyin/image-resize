@@ -17,10 +17,10 @@
     <color name="text_secondary">#5A5C66</color>
     <color name="text_hint">#63656F</color>
 
-    <!-- 比例按钮：未选中为描边，选中使用品牌色；深浅色分别保证文字对比度。 -->
+    <!-- 操作按钮与比例选项 -->
     <color name="ratio_option_stroke">#B8BAC4</color>
     <color name="ratio_option_disabled_stroke">#E1E2E8</color>
-    <color name="ratio_option_selected_text">#FFFFFF</color>
+    <color name="on_primary">#FFFFFF</color>
 
     <!--
         剪裁选框覆盖层直接画在用户照片上，不随应用主题变化：
@@ -30,4 +30,8 @@
     <color name="crop_frame">#FFFFFFFF</color>
     <color name="crop_frame_shadow">#59000000</color>
     <color name="crop_grid">#59FFFFFF</color>
+    <color name="button_surface">#F1F3F8</color>
+    <color name="button_tonal">#E9EDFF</color>
+    <color name="accent_text">#314BCE</color>
+    <color name="disabled_text">#868995</color>
 </resources>
