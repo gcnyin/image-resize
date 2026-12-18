@@ -28,7 +28,7 @@
               DragOver="CanvasHost_DragOver"
               Drop="CanvasHost_Drop"
               SizeChanged="CanvasHost_SizeChanged">
-            <Image x:Name="ImageCtrl" Stretch="Uniform"/>
+            <Image x:Name="ImageCtrl" Stretch="Uniform" Margin="12"/>
             <controls:CropOverlay x:Name="CropOverlay" Visibility="Collapsed"/>
             <TextBlock x:Name="EmptyHint" Text="请选择一张图片开始"
                        HorizontalAlignment="Center" VerticalAlignment="Center"

@@ -36,6 +36,9 @@ public sealed partial class MainWindow : Window
     /// <summary>当前比例预设：free / 1:1 / 4:3 / 3:4 / 16:9 / 9:16 / original。</summary>
     private string _ratioTag = "free";
 
+    /// <summary>画布内缩（逻辑像素）：给剪裁框描边留白，避免贴边时溢出图片边界。</summary>
+    private const double CanvasInset = 12;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -163,15 +166,21 @@ public sealed partial class MainWindow : Window
         try
         {
             var img = await Task.Run(() => ImageLoader.Load(path));
-            var old = _current;
-            _current = img.Bitmap;
+            try
+            {
+                await ReplaceCurrentAsync(img.Bitmap);
+            }
+            catch
+            {
+                if (!ReferenceEquals(img.Bitmap, _current)) img.Bitmap.Dispose();
+                throw;
+            }
             _source = img;
             _sourcePath = path;
-            await ShowBitmapAsync();
-            old?.Dispose();
-            SyncImageRect();
-            CropOverlay.ResetToFull();
-            UpdateOriginalRatio();
+            // 与 Android/macOS 对齐：加载新图后比例恢复为“自由”
+            SelectRatioTag("free");
+            CropOverlay.SetAspectRatio(null);
+            ResetCropForCurrentImage();
         }
         catch (Exception ex)
         {
@@ -190,13 +199,16 @@ public sealed partial class MainWindow : Window
     {
         if (_current == null) return;
         Rect norm = CropOverlay.CropRectNorm;
-        if (norm.Width >= 0.999 && norm.Height >= 0.999)
+        var bmp = _current;
+        var normRect = new SKRect((float)norm.Left, (float)norm.Top, (float)norm.Right, (float)norm.Bottom);
+        var selection = CropMath.PixelSelection(normRect, bmp.Width, bmp.Height);
+        var fitted = CropMath.ConstrainedRect(_ratioTag, bmp.Width, bmp.Height, selection);
+        if (fitted.Left == 0 && fitted.Top == 0 && fitted.Width == bmp.Width && fitted.Height == bmp.Height)
         {
             ShowFeedback("选框已覆盖全图，无需剪裁", InfoBarSeverity.Informational);
             return;
         }
-        var normRect = new SKRect((float)norm.Left, (float)norm.Top, (float)norm.Right, (float)norm.Bottom);
-        RunImageOp("剪裁", bmp => ImageOps.Crop(bmp, normRect));
+        RunImageOp("剪裁", b => ImageOps.Crop(b, fitted));
     }
 
     private void BtnApplyResize_Click(object sender, RoutedEventArgs e)
@@ -230,12 +242,22 @@ public sealed partial class MainWindow : Window
         try
         {
             var next = await Task.Run(() => op(bmp));
-            var old = _current;
-            _current = next;
-            await ShowBitmapAsync();
-            old?.Dispose();
-            SyncImageRect();
-            CropOverlay.ResetToFull();
+            if (ReferenceEquals(next, bmp))
+            {
+                // 无操作（目标尺寸/选区与当前一致）时操作直接返回源位图，不能释放或替换它
+                ShowFeedback($"{name}完成：尺寸未变化（{next.Width}×{next.Height}）", InfoBarSeverity.Informational);
+                return;
+            }
+            try
+            {
+                await ReplaceCurrentAsync(next);
+            }
+            catch
+            {
+                if (!ReferenceEquals(next, bmp) && !ReferenceEquals(next, _current)) next.Dispose();
+                throw;
+            }
+            ResetCropForCurrentImage();
             ShowFeedback($"{name}完成：{next.Width}×{next.Height}", InfoBarSeverity.Success);
         }
         catch (Exception ex)
@@ -322,18 +344,21 @@ public sealed partial class MainWindow : Window
 
     private SoftwareBitmapSource? _imageSource;
 
-    private async Task ShowBitmapAsync()
+    /// <summary>
+    /// 先把新位图转成 UI 图像源，成功后再原子替换当前位图/源并释放旧资源；
+    /// 转换失败时保留旧状态，由调用方释放新位图。
+    /// </summary>
+    private async Task ReplaceCurrentAsync(SKBitmap next)
     {
-        _imageSource?.Dispose();
-        _imageSource = null;
-        if (_current == null)
-        {
-            ImageCtrl.Source = null;
-            return;
-        }
-        var source = await SkiaImageSource.ToImageSourceAsync(_current);
+        var source = await SkiaImageSource.ToImageSourceAsync(next);
+        var oldBitmap = _current;
+        var oldSource = _imageSource;
+        _current = next;
         _imageSource = source;
         ImageCtrl.Source = source;
+        SyncImageRect();
+        oldSource?.Dispose();
+        if (!ReferenceEquals(oldBitmap, next)) oldBitmap?.Dispose();
     }
 
     /// <summary>计算位图在画布中的实际显示区域（fitCenter），同步给剪裁覆盖层。</summary>
@@ -347,7 +372,10 @@ public sealed partial class MainWindow : Window
             CropOverlay.SetImageRect(null);
             return;
         }
-        double scale = Math.Min(dw / bmp.Width, dh / bmp.Height);
+        // 留出 CanvasInset 内缩，给剪裁框白线 + 深色描边留白，避免满图剪裁时溢出图片边界
+        double availW = Math.Max(1, dw - 2 * CanvasInset);
+        double availH = Math.Max(1, dh - 2 * CanvasInset);
+        double scale = Math.Min(availW / bmp.Width, availH / bmp.Height);
         double w = bmp.Width * scale;
         double h = bmp.Height * scale;
         double left = (dw - w) / 2;
@@ -359,22 +387,28 @@ public sealed partial class MainWindow : Window
 
     private void BtnFull_Click(object sender, RoutedEventArgs e)
     {
-        CropOverlay.ResetToFull();
-        UpdateInfo();
+        // 与 Android/macOS 对齐：全选同时把比例恢复为“自由”
+        SelectRatioTag("free");
+        CropOverlay.SetAspectRatio(null);
+        ResetCropSelection();
     }
 
-    /// <summary>比例预设单选：再次点击已选按钮时保持选中。</summary>
+    /// <summary>比例预设单选：再次点击已选按钮时保持选中，并重置为居中最大选区。</summary>
     private void Ratio_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton button) return;
-        button.IsChecked = true;
-        foreach (var other in _ratioButtons)
-        {
-            if (!ReferenceEquals(other, button)) other.IsChecked = false;
-        }
-        _ratioTag = button.Tag?.ToString() ?? "free";
+        SelectRatioTag(button.Tag?.ToString() ?? "free");
         CropOverlay.SetAspectRatio(RatioValue(_ratioTag));
-        UpdateInfo();
+        ResetCropSelection();
+    }
+
+    private void SelectRatioTag(string tag)
+    {
+        _ratioTag = tag;
+        foreach (var button in _ratioButtons)
+        {
+            button.IsChecked = string.Equals(button.Tag?.ToString(), tag, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>比例预设对应的像素宽高比（宽/高）；null 表示自由。</summary>
@@ -385,20 +419,40 @@ public sealed partial class MainWindow : Window
         "3:4" => 3.0 / 4.0,
         "16:9" => 16.0 / 9.0,
         "9:16" => 9.0 / 16.0,
-        // 原图：按摆正后的源图尺寸，而不是当前已经裁剪/缩放过的工作位图
-        "original" => _source is { SourceHeight: > 0 } s
-            ? (double)s.SourceWidth / s.SourceHeight
-            : _current is { Height: > 0 } b ? (double)b.Width / b.Height : null,
+        // 原图：与 Android/macOS 一致，按当前工作图（已应用裁剪/缩放/旋转后的位图）尺寸
+        "original" => _current is { Height: > 0 } b ? (double)b.Width / b.Height : null,
         _ => null,
     };
 
-    /// <summary>换图后“原图”比例需要按新图重算；其他预设比例不变。</summary>
-    private void UpdateOriginalRatio()
+    /// <summary>换图/编辑后重置选区：原图比例需按新工作图重算，其余预设比例不变。</summary>
+    private void ResetCropForCurrentImage()
     {
         if (_ratioTag == "original")
         {
             CropOverlay.SetAspectRatio(RatioValue(_ratioTag));
         }
+        ResetCropSelection();
+    }
+
+    /// <summary>
+    /// 按当前比例预设计算居中的最大整数像素选区，并把同一归一化矩形交给覆盖层，
+    /// 保证画布选框、信息栏尺寸与实际剪裁输出完全一致。
+    /// </summary>
+    private void ResetCropSelection()
+    {
+        var bmp = _current;
+        if (bmp == null)
+        {
+            CropOverlay.SetCropRect(new Rect(0, 0, 1, 1));
+            return;
+        }
+        var full = new PixelRect(0, 0, bmp.Width, bmp.Height);
+        var fitted = CropMath.ConstrainedRect(_ratioTag, bmp.Width, bmp.Height, full);
+        CropOverlay.SetCropRect(new Rect(
+            (double)fitted.Left / bmp.Width,
+            (double)fitted.Top / bmp.Height,
+            (double)fitted.Width / bmp.Width,
+            (double)fitted.Height / bmp.Height));
     }
 
     private void BtnQuick_Click(object sender, RoutedEventArgs e)
@@ -474,9 +528,10 @@ public sealed partial class MainWindow : Window
         if (ModeCrop.IsChecked == true)
         {
             Rect n = CropOverlay.CropRectNorm;
-            int cw = Math.Max(1, (int)Math.Round(n.Width * bmp.Width));
-            int ch = Math.Max(1, (int)Math.Round(n.Height * bmp.Height));
-            InfoText.Text = $"{bmp.Width}×{bmp.Height} · 选区 {cw}×{ch}" +
+            var normRect = new SKRect((float)n.Left, (float)n.Top, (float)n.Right, (float)n.Bottom);
+            var selection = CropMath.PixelSelection(normRect, bmp.Width, bmp.Height);
+            var fitted = CropMath.ConstrainedRect(_ratioTag, bmp.Width, bmp.Height, selection);
+            InfoText.Text = $"{bmp.Width}×{bmp.Height} · 选区 {fitted.Width}×{fitted.Height}" +
                             $" · 原图 {img.SourceWidth}×{img.SourceHeight} {label}";
         }
         else if (ModeRotate.IsChecked == true)

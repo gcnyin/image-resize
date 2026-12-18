@@ -118,6 +118,18 @@ public sealed class CropOverlay : Grid
     /// <summary>当前选框（归一化坐标）。</summary>
     public Rect CropRectNorm => _cropNorm;
 
+    /// <summary>直接设置归一化选框（会裁剪到 [0,1] 内），并重绘与通知。</summary>
+    public void SetCropRect(Rect norm)
+    {
+        double left = Math.Clamp(norm.X, 0, 1);
+        double top = Math.Clamp(norm.Y, 0, 1);
+        double width = Math.Clamp(norm.Width, 0, 1 - left);
+        double height = Math.Clamp(norm.Height, 0, 1 - top);
+        _cropNorm = new Rect(left, top, width, height);
+        Render();
+        NotifyChanged();
+    }
+
     /// <summary>
     /// 设置像素宽高比（宽/高），传 null 恢复自由剪裁。
     /// 非空时立即把选框调整为图片内该比例能放下的最大选框（保持中心）。

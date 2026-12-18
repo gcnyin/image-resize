@@ -25,15 +25,49 @@ public static class ImageLoader
         var sourceWidth = swap ? codec.Info.Height : codec.Info.Width;
         var sourceHeight = swap ? codec.Info.Width : codec.Info.Height;
 
-        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        // 不使用 using：raw 经 ExifOrientation 摆正后直接作为结果返回给调用方
-        var raw = new SKBitmap(info);
-        var result = codec.GetPixels(info, raw.GetPixels());
-        if (result != SKCodecResult.Success && result != SKCodecResult.IncompleteInput)
-            throw new InvalidOperationException($"解码失败：{result}");
+        // 解码期按 2 的幂降采样：支持缩放解码的 codec（如 JPEG/WebP）直接解出小图，
+        // 不支持缩放的 codec（如 PNG）返回原尺寸，再由下方 DownsampleToCap 兜底
+        int sample = ImageMath.InSampleSizeForCap(codec.Info.Width, codec.Info.Height, maxDim);
+        var decodedSize = sample > 1
+            ? codec.GetScaledDimensions(1f / sample)
+            : new SKSizeI(codec.Info.Width, codec.Info.Height);
+        if (decodedSize.Width <= 0 || decodedSize.Height <= 0)
+        {
+            decodedSize = new SKSizeI(codec.Info.Width, codec.Info.Height);
+        }
 
-        var oriented = ExifOrientation.Apply(raw, codec.EncodedOrigin);
-        var bitmap = ImageOps.DownsampleToCap(oriented, maxDim);
+        var info = new SKImageInfo(decodedSize.Width, decodedSize.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var raw = new SKBitmap(info);
+        SKBitmap oriented;
+        try
+        {
+            var result = codec.GetPixels(info, raw.GetPixels());
+            if (result != SKCodecResult.Success && result != SKCodecResult.IncompleteInput)
+                throw new InvalidOperationException($"解码失败：{result}");
+            oriented = ExifOrientation.Apply(raw, origin);
+        }
+        catch
+        {
+            raw.Dispose();
+            throw;
+        }
+        if (!ReferenceEquals(oriented, raw)) raw.Dispose();
+
+        var bitmap = oriented;
+        if (Math.Max(bitmap.Width, bitmap.Height) > maxDim)
+        {
+            try
+            {
+                var down = ImageOps.DownsampleToCap(bitmap, maxDim);
+                if (!ReferenceEquals(down, bitmap)) bitmap.Dispose();
+                bitmap = down;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
+            }
+        }
 
         return new LoadedImage(
             Bitmap: bitmap,
