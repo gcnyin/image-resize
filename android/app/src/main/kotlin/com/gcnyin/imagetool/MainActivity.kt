@@ -17,10 +17,17 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.gcnyin.imagetool.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        /** 短操作（如旋转、剪裁）通常几十毫秒内完成，延迟后再置灰控件避免整块面板闪烁。 */
+        internal const val BUSY_UI_DELAY_MS = 200L
+    }
 
     private lateinit var binding: ActivityMainBinding
 
@@ -31,6 +38,12 @@ class MainActivity : AppCompatActivity() {
     private var source: LoadedImage? = null
 
     private var busy = false
+    private var visualBusy = false
+    private var busyUiJob: Job? = null
+
+    private val checkedModeTypeface: Typeface by lazy {
+        Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
 
     /** 当前剪裁比例；加载新图和「全图」时复位为自由。 */
     private var selectedRatio = CropAspectRatio.FREE
@@ -46,7 +59,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         applySystemBarInsets()
 
-        binding.btnPick.setOnClickListener { pickImage.launch("image/*") }
+        binding.btnPick.setOnClickListener { if (!busy) pickImage.launch("image/*") }
         binding.btnSave.setOnClickListener { save() }
         binding.btnApplyCrop.setOnClickListener { applyCrop() }
         binding.btnApplyResize.setOnClickListener { applyResize() }
@@ -80,6 +93,7 @@ class MainActivity : AppCompatActivity() {
         binding.ivImage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncImageRect() }
         binding.cropOverlay.onCropChanged = { updateInfo() }
 
+        syncControlsEnabled()
         updateModeUi()
         updateAspectRatioUi()
     }
@@ -118,19 +132,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadImage(uri: Uri) {
         if (busy) return
-        setBusyState(true)
-        binding.tvInfo.text = getString(R.string.loading)
+        beginBusy(showLoadingInfo = true)
         lifecycleScope.launch {
             try {
                 val img = withContext(Dispatchers.Default) {
                     ImageLoader.load(applicationContext, uri)
                 }
-                source = img
-                replaceBitmap(img.bitmap)
-                selectedRatio = CropAspectRatio.FREE
-                binding.cropOverlay.resetToFull()
-                syncImageRect()
-                updateAspectRatioUi()
+                applyLoadedImage(img)
             } catch (t: Throwable) {
                 Toast.makeText(
                     this@MainActivity,
@@ -138,15 +146,25 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
             } finally {
-                setBusyState(false)
+                endBusy()
                 updateModeUi()
             }
         }
     }
 
+    internal fun applyLoadedImage(img: LoadedImage) {
+        source = img
+        replaceBitmap(img.bitmap)
+        selectedRatio = CropAspectRatio.FREE
+        binding.cropOverlay.resetToFull()
+        syncImageRect()
+        updateAspectRatioUi()
+    }
+
     // ---------------------------------------------------------------- 剪裁 / 缩放 / 旋转
 
     private fun applyCrop() {
+        if (busy) return
         val bmp = current ?: return
         val norm = binding.cropOverlay.cropRectNorm()
         if (norm.width() >= 0.999f && norm.height() >= 0.999f) {
@@ -157,6 +175,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyResize() {
+        if (busy) return
         val bmp = current ?: return
         val percent = binding.seekPercent.progress
         if (percent >= 100) {
@@ -167,6 +186,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyRotate(clockwise: Boolean) {
+        if (busy) return
         val bmp = current ?: return
         runImageOp(getString(R.string.mode_rotate)) { ImageOps.rotate(bmp, clockwise) }
     }
@@ -174,7 +194,7 @@ class MainActivity : AppCompatActivity() {
     private fun runImageOp(name: String, op: (Bitmap) -> Bitmap) {
         val bmp = current ?: return
         if (busy) return
-        setBusyState(true)
+        beginBusy()
         lifecycleScope.launch {
             try {
                 val next = withContext(Dispatchers.Default) { op(bmp) }
@@ -193,7 +213,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
             } finally {
-                setBusyState(false)
+                endBusy()
                 updateModeUi()
             }
         }
@@ -205,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         val bmp = current ?: return
         val img = source ?: return
         if (busy) return
-        setBusyState(true)
+        beginBusy()
         lifecycleScope.launch {
             try {
                 // 恒定压缩率编码：与源图保持相同的每像素字节
@@ -234,7 +254,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
             } finally {
-                setBusyState(false)
+                endBusy()
             }
         }
     }
@@ -242,10 +262,10 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- UI 状态
 
     private fun replaceBitmap(next: Bitmap) {
-        binding.ivImage.setImageDrawable(null)
-        current?.let { old -> if (old !== next && !old.isRecycled) old.recycle() }
+        val old = current
         current = next
         binding.ivImage.setImageBitmap(next)
+        if (old != null && old !== next && !old.isRecycled) old.recycle()
     }
 
     /** 计算位图在 ImageView 中的实际显示区域（fitCenter），同步给剪裁覆盖层。 */
@@ -272,12 +292,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setPercent(percent: Int) {
+        if (busy) return
         binding.seekPercent.progress = percent
         binding.tvPercent.text = getString(R.string.percent_value, percent)
         updateInfo()
     }
 
     private fun selectAspectRatio(ratio: CropAspectRatio) {
+        if (busy) return
         selectedRatio = ratio
         binding.cropOverlay.setAspectRatio(ratio)
         updateAspectRatioUi()
@@ -285,6 +307,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resetCropToFull() {
+        if (busy) return
         selectedRatio = CropAspectRatio.FREE
         binding.cropOverlay.resetToFull()
         updateAspectRatioUi()
@@ -308,43 +331,64 @@ class MainActivity : AppCompatActivity() {
         binding.btnPick.isActivated = !has
         binding.btnSave.isActivated = has
         for (mode in listOf(binding.rbCrop, binding.rbResize, binding.rbRotate)) {
-            mode.typeface = if (mode.isChecked) Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                else Typeface.DEFAULT
+            val target = if (mode.isChecked) checkedModeTypeface else Typeface.DEFAULT
+            if (mode.typeface != target) mode.typeface = target
         }
         binding.tvEmpty.visibility = if (has) View.GONE else View.VISIBLE
         binding.cropOverlay.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.cropControls.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.resizeControls.visibility = if (has && resizeMode) View.VISIBLE else View.GONE
         binding.rotateControls.visibility = if (has && binding.rbRotate.isChecked) View.VISIBLE else View.GONE
-        binding.btnSave.isEnabled = has && !busy
+        binding.btnSave.isEnabled = has && !visualBusy
         updateInfo()
     }
 
-    private fun setBusyState(newBusy: Boolean) {
-        busy = newBusy
+    internal fun beginBusy(showLoadingInfo: Boolean = false) {
+        busy = true
+        busyUiJob?.cancel()
+        busyUiJob = lifecycleScope.launch {
+            delay(BUSY_UI_DELAY_MS)
+            if (!busy) return@launch
+            visualBusy = true
+            syncControlsEnabled()
+            if (showLoadingInfo) {
+                binding.tvInfo.text = getString(R.string.loading)
+            }
+        }
+    }
+
+    internal fun endBusy() {
+        busy = false
+        busyUiJob?.cancel()
+        busyUiJob = null
+        visualBusy = false
+        syncControlsEnabled()
+    }
+
+    private fun syncControlsEnabled() {
+        val enabled = !visualBusy
         val has = current != null
-        binding.btnPick.isEnabled = !newBusy
-        binding.btnFull.isEnabled = has && !newBusy
-        binding.btnApplyCrop.isEnabled = has && !newBusy
-        binding.btnApplyResize.isEnabled = has && !newBusy
-        binding.btnRotateLeft.isEnabled = has && !newBusy
-        binding.btnRotateRight.isEnabled = has && !newBusy
-        binding.btnRatioFree.isEnabled = has && !newBusy
-        binding.btnRatioOriginal.isEnabled = has && !newBusy
-        binding.btnRatioSquare.isEnabled = has && !newBusy
-        binding.btnRatio43.isEnabled = has && !newBusy
-        binding.btnRatio34.isEnabled = has && !newBusy
-        binding.btnRatio169.isEnabled = has && !newBusy
-        binding.btnRatio916.isEnabled = has && !newBusy
-        binding.btn25.isEnabled = !newBusy
-        binding.btn50.isEnabled = !newBusy
-        binding.btn75.isEnabled = !newBusy
-        binding.seekPercent.isEnabled = !newBusy
-        binding.rbCrop.isEnabled = !newBusy
-        binding.rbResize.isEnabled = !newBusy
-        binding.rbRotate.isEnabled = !newBusy
-        binding.btnSave.isEnabled = has && !newBusy
-        updateInfo()
+        binding.btnPick.isEnabled = enabled
+        binding.btnFull.isEnabled = has && enabled
+        binding.btnApplyCrop.isEnabled = has && enabled
+        binding.btnApplyResize.isEnabled = has && enabled
+        binding.btnRotateLeft.isEnabled = has && enabled
+        binding.btnRotateRight.isEnabled = has && enabled
+        binding.btnRatioFree.isEnabled = has && enabled
+        binding.btnRatioOriginal.isEnabled = has && enabled
+        binding.btnRatioSquare.isEnabled = has && enabled
+        binding.btnRatio43.isEnabled = has && enabled
+        binding.btnRatio34.isEnabled = has && enabled
+        binding.btnRatio169.isEnabled = has && enabled
+        binding.btnRatio916.isEnabled = has && enabled
+        binding.btn25.isEnabled = enabled
+        binding.btn50.isEnabled = enabled
+        binding.btn75.isEnabled = enabled
+        binding.seekPercent.isEnabled = enabled
+        binding.rbCrop.isEnabled = enabled
+        binding.rbResize.isEnabled = enabled
+        binding.rbRotate.isEnabled = enabled
+        binding.btnSave.isEnabled = has && enabled
     }
 
     private fun updateInfo() {
