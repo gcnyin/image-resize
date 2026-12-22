@@ -9,56 +9,157 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- 玻璃材质：底部面板 / 信息胶囊 / Toast。应用内亚克力叠加在窗口模糊背景上，呈现透亮玻璃质感 -->
+            <!-- 窗口背景仅使用系统 Mica；面板用半透明层叠色呈现玻璃卡片观感 -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <AcrylicBrush x:Key="PanelAcrylicBrush"
-                                  TintColor="#FFFFFF" TintOpacity="0.22" TintLuminosityOpacity="0.50"
-                                  FallbackColor="#F4F9FF"/>
-                    <AcrylicBrush x:Key="GlassChipBrush"
-                                  TintColor="#FFFFFF" TintOpacity="0.24" TintLuminosityOpacity="0.52"
-                                  FallbackColor="#FAFCFF"/>
-                    <AcrylicBrush x:Key="ToastAcrylicBrush"
-                                  TintColor="#FFFFFF" TintOpacity="0.24" TintLuminosityOpacity="0.55"
-                                  FallbackColor="#FFFFFF"/>
+                    <LinearGradientBrush x:Key="PanelSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#D9FFFFFF" Offset="0"/>
+                        <GradientStop Color="#B8FFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="FeedbackBannerBrush" Color="#F2FFFFFF"/>
                     <LinearGradientBrush x:Key="PanelStrokeBrush" StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#F2FFFFFF" Offset="0"/>
-                        <GradientStop Color="#99FFFFFF" Offset="0.45"/>
-                        <GradientStop Color="#40FFFFFF" Offset="1"/>
+                        <GradientStop Color="#66FFFFFF" Offset="1"/>
                     </LinearGradientBrush>
-                    <LinearGradientBrush x:Key="EmptyCardBrush" StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#D9FFFFFF" Offset="0"/>
-                        <GradientStop Color="#80FFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="DividerBrush" Color="#14000000"/>
+                    <SolidColorBrush x:Key="SegmentedTrackBrush" Color="#0F000000"/>
+                    <SolidColorBrush x:Key="SegmentedTrackStrokeBrush" Color="#14000000"/>
+                    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFFFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentSelectedForegroundBrush" Color="#E4000000"/>
+                    <SolidColorBrush x:Key="SegmentHoverBrush" Color="#0D000000"/>
+                    <SolidColorBrush x:Key="SegmentPressedBrush" Color="#1A000000"/>
+                    <SolidColorBrush x:Key="SegmentFocusRingBrush" Color="#005FB8"/>
+                    <SolidColorBrush x:Key="FeedbackInfoBrush" Color="#3B82F6"/>
+                    <SolidColorBrush x:Key="FeedbackSuccessBrush" Color="#22C55E"/>
+                    <SolidColorBrush x:Key="FeedbackErrorBrush" Color="#EF4444"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <AcrylicBrush x:Key="PanelAcrylicBrush"
-                                  TintColor="#1A2330" TintOpacity="0.34" TintLuminosityOpacity="0.28"
-                                  FallbackColor="#151C26"/>
-                    <AcrylicBrush x:Key="GlassChipBrush"
-                                  TintColor="#FFFFFF" TintOpacity="0.07" TintLuminosityOpacity="0.12"
-                                  FallbackColor="#1C2531"/>
-                    <AcrylicBrush x:Key="ToastAcrylicBrush"
-                                  TintColor="#1A2330" TintOpacity="0.36" TintLuminosityOpacity="0.30"
-                                  FallbackColor="#18202B"/>
+                    <LinearGradientBrush x:Key="PanelSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#CC1A2330" Offset="0"/>
+                        <GradientStop Color="#A6141C26" Offset="1"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="FeedbackBannerBrush" Color="#F21A2330"/>
                     <LinearGradientBrush x:Key="PanelStrokeBrush" StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#40FFFFFF" Offset="0"/>
-                        <GradientStop Color="#1FFFFFFF" Offset="0.45"/>
-                        <GradientStop Color="#0DFFFFFF" Offset="1"/>
+                        <GradientStop Color="#14FFFFFF" Offset="1"/>
                     </LinearGradientBrush>
-                    <LinearGradientBrush x:Key="EmptyCardBrush" StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#80141B26" Offset="0"/>
-                        <GradientStop Color="#4D141B26" Offset="1"/>
-                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="DividerBrush" Color="#1FFFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentedTrackBrush" Color="#1AFFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentedTrackStrokeBrush" Color="#1FFFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#38FFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentSelectedForegroundBrush" Color="#FFFFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentHoverBrush" Color="#14FFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentPressedBrush" Color="#24FFFFFF"/>
+                    <SolidColorBrush x:Key="SegmentFocusRingBrush" Color="#60CDFF"/>
+                    <SolidColorBrush x:Key="FeedbackInfoBrush" Color="#60A5FA"/>
+                    <SolidColorBrush x:Key="FeedbackSuccessBrush" Color="#4ADE80"/>
+                    <SolidColorBrush x:Key="FeedbackErrorBrush" Color="#F87171"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
-                    <SolidColorBrush x:Key="PanelAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="GlassChipBrush" Color="{ThemeResource SystemColorWindowColor}"/>
-                    <SolidColorBrush x:Key="ToastAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="PanelSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="FeedbackBannerBrush" Color="{ThemeResource SystemColorWindowColor}"/>
                     <SolidColorBrush x:Key="PanelStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
-                    <SolidColorBrush x:Key="EmptyCardBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="DividerBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="SegmentedTrackBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="SegmentedTrackStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <!-- 高对比度：选中态用强调色文字 + 焦点环（均对比窗口底色），避免同色填充导致焦点环不可见 -->
+                    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="SegmentSelectedForegroundBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
+                    <SolidColorBrush x:Key="SegmentHoverBrush" Color="Transparent"/>
+                    <SolidColorBrush x:Key="SegmentPressedBrush" Color="Transparent"/>
+                    <SolidColorBrush x:Key="SegmentFocusRingBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
+                    <SolidColorBrush x:Key="FeedbackInfoBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="FeedbackSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="FeedbackErrorBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+
+            <!-- 底部面板按钮：内容自适应宽度，紧凑圆角 -->
+            <Style x:Key="PanelButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="Padding" Value="14,6"/>
+                <Setter Property="CornerRadius" Value="8"/>
+            </Style>
+            <Style x:Key="PanelAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="Padding" Value="14,6"/>
+                <Setter Property="CornerRadius" Value="8"/>
+            </Style>
+
+            <!-- 分段单选：外观对齐 macOS 分段控件（模式 / 剪裁比例共用） -->
+            <Style x:Key="SegmentRadioButtonStyle" TargetType="RadioButton">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="MinHeight" Value="28"/>
+                <Setter Property="Padding" Value="9,4"/>
+                <Setter Property="Margin" Value="0"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="UseSystemFocusVisuals" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Grid x:Name="Root" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal"/>
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="HoverFill.Background" Value="{ThemeResource SegmentHoverBrush}"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="HoverFill.Background" Value="{ThemeResource SegmentPressedBrush}"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Fill.Background" Value="{ThemeResource SegmentSelectedBrush}"/>
+                                                <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource SegmentSelectedForegroundBrush}"/>
+                                                <Setter Target="ContentPresenter.FontWeight" Value="SemiBold"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unchecked"/>
+                                        <VisualState x:Name="Indeterminate"/>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualState x:Name="Focused">
+                                            <VisualState.Setters>
+                                                <Setter Target="FocusRing.Opacity" Value="1"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused"/>
+                                        <VisualState x:Name="PointerFocused"/>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Fill" Background="Transparent" CornerRadius="6"/>
+                                <Border x:Name="HoverFill" Background="Transparent" CornerRadius="6"/>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  Padding="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                <Border x:Name="FocusRing" CornerRadius="6" BorderThickness="2"
+                                        BorderBrush="{ThemeResource SegmentFocusRingBrush}"
+                                        Opacity="0" IsHitTestVisible="False"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

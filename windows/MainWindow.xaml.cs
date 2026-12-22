@@ -13,8 +13,6 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Storage.Pickers;
-using Windows.UI;
-using Windows.UI.ViewManagement;
 
 namespace ImageResize;
 
@@ -30,11 +28,11 @@ public sealed partial class MainWindow : Window
     private string? _sourcePath;
     private bool _busy;
 
-    /// <summary>成功小字的自动消失计时器（全局唯一：重显消息时先 Stop 再重启，避免叠加多个计时器）。</summary>
-    private DispatcherQueueTimer? _toastTimer;
+    /// <summary>反馈条自动消失计时器（全局唯一：重显消息时先 Stop 再重启，避免叠加多个计时器）。</summary>
+    private DispatcherQueueTimer? _feedbackTimer;
 
-    /// <summary>比例锁定按钮组。</summary>
-    private ToggleButton[] _ratioButtons = Array.Empty<ToggleButton>();
+    /// <summary>比例分段单选按钮组。</summary>
+    private RadioButton[] _ratioButtons = Array.Empty<RadioButton>();
 
     /// <summary>当前比例预设：free / 1:1 / 4:3 / 3:4 / 16:9 / 9:16 / original。</summary>
     private string _ratioTag = "free";
@@ -42,55 +40,26 @@ public sealed partial class MainWindow : Window
     /// <summary>画布内缩（逻辑像素）：给剪裁框描边留白，避免贴边时溢出图片边界。</summary>
     private const double CanvasInset = 12;
 
-    /// <summary>自定义系统背景（桌面亚克力 Thin / Mica Alt 回退）。</summary>
-    private readonly FluentBackdrop _backdrop = new();
-    private readonly AccessibilitySettings _accessibility = new();
-    private readonly UISettings _uiSettings = new();
-    private Microsoft.UI.System.ThemeSettings? _themeSettings;
+    /// <summary>底部面板宽度上限：宽窗口与 macOS 版一致（内容 720 + 两侧内边距 32）。</summary>
+    private const double PanelMaxWidth = 752;
+
+    /// <summary>无图时底部面板宽度上限（与 macOS 版一致的紧凑空态面板）。</summary>
+    private const double PanelEmptyMaxWidth = 460;
 
     public MainWindow()
     {
         InitializeComponent();
         Title = "图片工具";
 
-        // 高对比度 / 系统颜色在运行中变化时同步刷新（部分事件在后台线程触发，切回 UI 线程）
-        try
-        {
-            _themeSettings = Microsoft.UI.System.ThemeSettings.CreateForWindowId(AppWindow.Id);
-            _themeSettings.Changed += (_, _) => DispatcherQueue.TryEnqueue(ApplyChromeTheme);
-        }
-        catch
-        {
-            _themeSettings = null;
-        }
-        try
-        {
-            _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(ApplyChromeTheme);
-        }
-        catch
-        {
-            // 颜色设置事件不可用时保持当前主题
-        }
-
-        // 背景材质：自定义 SystemBackdrop 优先桌面亚克力（真模糊）并带主题染色
-        _backdrop.AttachStateChanged += ApplyChromeTheme;
-        ApplyChromeTheme();
-        SystemBackdrop = _backdrop;
-
-        // 标题栏：内容延伸进标题栏，让背景材质覆盖到窗口顶部；拖动区只放标题，不放交互控件
+        // 标题栏：内容延伸进标题栏，让 Mica 背景覆盖到窗口顶部；拖动区只放标题，不放交互控件
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        RootGrid.ActualThemeChanged += (_, _) =>
-        {
-            UpdateCaptionColors();
-            ApplyChromeTheme();
-        };
+        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionColors();
         UpdateCaptionColors();
-        Activated += MainWindow_Activated;
 
-        // WinUI 运行时不接受 XAML 里的 IsChecked="True"（ToggleButton.IsChecked 赋值失败），在代码中设置
+        // WinUI 运行时不接受 XAML 里的 IsChecked="True"（ToggleButton/RadioButton.IsChecked 赋值失败），在代码中设置
         ModeCrop.IsChecked = true;
-        _ratioButtons = new[] { RatioFree, Ratio11, Ratio43, Ratio34, Ratio169, Ratio916, RatioOriginal };
+        _ratioButtons = new[] { RatioFree, RatioOriginal, Ratio11, Ratio43, Ratio34, Ratio169, Ratio916 };
         RatioFree.IsChecked = true;
         CropOverlay.CropChanged += _ => UpdateInfo();
 
@@ -134,53 +103,6 @@ public sealed partial class MainWindow : Window
         };
 
         UpdateModeUi();
-    }
-
-    private bool IsDarkTheme()
-    {
-        var theme = RootGrid.ActualTheme;
-        if (theme == ElementTheme.Dark) return true;
-        if (theme == ElementTheme.Light) return false;
-        return Application.Current.RequestedTheme == ApplicationTheme.Dark;
-    }
-
-    /// <summary>同步系统背景与标题栏的深浅色 / 高对比度状态，并在控制器不可用时提供纯色兜底。</summary>
-    private void ApplyChromeTheme()
-    {
-        bool dark = IsDarkTheme();
-        bool highContrast = false;
-        Color hcColor = Color.FromArgb(255, 0, 0, 0);
-        try
-        {
-            highContrast = _themeSettings?.HighContrast ?? _accessibility.HighContrast;
-            if (highContrast) hcColor = _uiSettings.GetColorValue(UIColorType.Background);
-        }
-        catch
-        {
-            // 辅助功能/颜色设置不可用时按普通主题处理
-        }
-
-        _backdrop.SetTheme(dark, highContrast, hcColor);
-
-        // 仅在实际挂载成功时保持透明让系统背景透出；不支持或挂载失败时提供纯色兜底
-        if (_backdrop.IsAttached)
-        {
-            RootGrid.Background = null;
-        }
-        else
-        {
-            RootGrid.Background = new SolidColorBrush(highContrast
-                ? hcColor
-                : dark
-                    ? Color.FromArgb(255, 0x0B, 0x0F, 0x14)
-                    : Color.FromArgb(255, 0xF5, 0xF7, 0xFA));
-        }
-    }
-
-    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
-    {
-        bool active = args.WindowActivationState != WindowActivationState.Deactivated;
-        _backdrop.SetActive(active);
     }
 
     /// <summary>自定义标题栏后，最小化/最大化/关闭按钮需透明底并手动跟随深浅色。</summary>
@@ -471,7 +393,7 @@ public sealed partial class MainWindow : Window
     /// <summary>比例预设单选：再次点击已选按钮时保持选中，并重置为居中最大选区。</summary>
     private void Ratio_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton button) return;
+        if (sender is not RadioButton button) return;
         SelectRatioTag(button.Tag?.ToString() ?? "free");
         CropOverlay.SetAspectRatio(RatioValue(_ratioTag));
         ResetCropSelection();
@@ -566,11 +488,18 @@ public sealed partial class MainWindow : Window
         bool rotateMode = ModeRotate.IsChecked == true;
         bool enabled = has && !_busy;
 
-        EmptyHint.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        // 与 macOS 版一致：空态画布只显示提示文字，操作面板保持紧凑；有图后展开编辑区并加宽面板
+        EmptyText.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        BottomPanel.MaxWidth = has ? PanelMaxWidth : PanelEmptyMaxWidth;
+        EditorArea.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         CropOverlay.Visibility = has && cropMode ? Visibility.Visible : Visibility.Collapsed;
         CropControls.Visibility = has && cropMode ? Visibility.Visible : Visibility.Collapsed;
         ResizeControls.Visibility = has && resizeMode ? Visibility.Visible : Visibility.Collapsed;
         RotateControls.Visibility = has && rotateMode ? Visibility.Visible : Visibility.Collapsed;
+
+        // 强调按钮与 macOS 版一致：无图时突出「选择图片」，有图时突出「保存」
+        BtnPick.Style = (Style)Application.Current.Resources[has ? "PanelButtonStyle" : "PanelAccentButtonStyle"];
+        BtnSave.Style = (Style)Application.Current.Resources[has ? "PanelAccentButtonStyle" : "PanelButtonStyle"];
 
         CropOverlay.IsHitTestVisible = has && cropMode && !_busy;
         BtnSave.IsEnabled = enabled;
@@ -634,44 +563,33 @@ public sealed partial class MainWindow : Window
     };
 
     /// <summary>
-    /// 显示反馈。错误沿用底部 InfoBar（红色、可换行、不自动关闭，直到下次加载/隐藏）；
-    /// 其余（成功/提示）用画布底部一行小字覆盖层呈现，约 2 秒后自动消失，不参与布局。
+    /// 显示反馈。与 macOS 版一致：所有提示统一为画布右下角悬浮条（彩色圆点 + 文字）；
+    /// 错误保留到下次加载/操作/成功提示，成功与信息约 4 秒后自动消失。
     /// </summary>
     private void ShowFeedback(string message, InfoBarSeverity severity)
     {
-        if (severity == InfoBarSeverity.Error)
-        {
-            HideToast();
-            Feedback.Severity = severity;
-            Feedback.Message = message;
-            Feedback.IsOpen = true;
-            return;
-        }
+        FeedbackText.Text = message;
+        FeedbackInfoDot.Visibility = severity == InfoBarSeverity.Informational ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackSuccessDot.Visibility = severity == InfoBarSeverity.Success ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackErrorDot.Visibility = severity == InfoBarSeverity.Error ? Visibility.Visible : Visibility.Collapsed;
+        FeedbackBanner.Visibility = Visibility.Visible;
 
-        // 成功/提示：一行小字覆盖在画布底部，新消息替换旧消息并重置计时
-        Feedback.IsOpen = false;
-        ToastText.Text = message;
-        SuccessToast.Visibility = Visibility.Visible;
-        if (_toastTimer == null)
-        {
-            _toastTimer = DispatcherQueue.CreateTimer();
-            _toastTimer.IsRepeating = false;
-            _toastTimer.Tick += (_, _) => SuccessToast.Visibility = Visibility.Collapsed;
-        }
-        _toastTimer.Stop();
-        _toastTimer.Interval = TimeSpan.FromSeconds(2);
-        _toastTimer.Start();
-    }
+        _feedbackTimer?.Stop();
+        if (severity == InfoBarSeverity.Error) return;
 
-    private void HideToast()
-    {
-        _toastTimer?.Stop();
-        SuccessToast.Visibility = Visibility.Collapsed;
+        if (_feedbackTimer == null)
+        {
+            _feedbackTimer = DispatcherQueue.CreateTimer();
+            _feedbackTimer.IsRepeating = false;
+            _feedbackTimer.Tick += (_, _) => FeedbackBanner.Visibility = Visibility.Collapsed;
+        }
+        _feedbackTimer.Interval = TimeSpan.FromSeconds(4);
+        _feedbackTimer.Start();
     }
 
     private void HideFeedback()
     {
-        HideToast();
-        Feedback.IsOpen = false;
+        _feedbackTimer?.Stop();
+        FeedbackBanner.Visibility = Visibility.Collapsed;
     }
 }

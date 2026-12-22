@@ -5,6 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ImageResize.Controls">
 
+    <!-- 窗口背景仅使用开箱即用的系统 Mica 材质（Base） -->
+    <Window.SystemBackdrop>
+        <MicaBackdrop/>
+    </Window.SystemBackdrop>
+
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -12,7 +17,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 标题栏：内容延伸进标题栏后系统不再绘制标题，这里自绘；整条作为拖动区（不放交互控件） -->
+        <!-- 标题栏：内容延伸进标题栏，整条作为拖动区（不放交互控件） -->
         <Grid x:Name="AppTitleBar" Grid.Row="0" Height="32" Padding="16,0,16,0" Background="Transparent">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xEB9F;" FontSize="14"
@@ -21,8 +26,8 @@
             </StackPanel>
         </Grid>
 
-        <!-- 画布：图片 + 裁剪覆盖层 + 空态提示 + 忙碌指示 + 成功小字（覆盖层） -->
-        <Grid x:Name="CanvasHost" Grid.Row="1" Margin="16,6,16,10"
+        <!-- 画布：图片 + 裁剪覆盖层 + 空态提示 + 忙碌指示 + 右下角反馈条（覆盖层） -->
+        <Grid x:Name="CanvasHost" Grid.Row="1" Margin="16,8,16,8"
               Background="Transparent"
               AllowDrop="True"
               DragOver="CanvasHost_DragOver"
@@ -31,46 +36,22 @@
             <Image x:Name="ImageCtrl" Stretch="Uniform" Margin="12"/>
             <controls:CropOverlay x:Name="CropOverlay" Visibility="Collapsed"/>
 
-            <!-- 空态：玻璃卡片 + 明确的操作引导 -->
-            <Border x:Name="EmptyHint"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    MaxWidth="420" Margin="24" Padding="28,26,28,24"
-                    CornerRadius="24"
-                    Background="{ThemeResource EmptyCardBrush}"
-                    BorderBrush="{ThemeResource PanelStrokeBrush}"
-                    BorderThickness="1"
-                    Translation="0,0,20"
-                    IsHitTestVisible="False">
-                <Border.Shadow>
-                    <ThemeShadow/>
-                </Border.Shadow>
-                <StackPanel Spacing="10" HorizontalAlignment="Center">
-                    <Border Width="64" Height="64" CornerRadius="20"
-                            HorizontalAlignment="Center"
-                            Background="{ThemeResource AccentFillColorDefaultBrush}">
-                        <FontIcon Glyph="&#xEB9F;" FontSize="28"
-                                  Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
-                    </Border>
-                    <TextBlock Text="拖入图片开始编辑" FontSize="18" FontWeight="SemiBold"
-                               HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                    <TextBlock Text="或点击下方「选择图片」" FontSize="12"
-                               HorizontalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock Text="支持 JPG · PNG · WebP · HEIC" FontSize="11"
-                               HorizontalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
-                </StackPanel>
-            </Border>
+            <TextBlock x:Name="EmptyText" Text="请选择或拖入一张图片"
+                       FontSize="14"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsHitTestVisible="False"/>
 
             <ProgressRing x:Name="BusyRing" Width="48" Height="48"
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsActive="False" Visibility="Collapsed"/>
 
-            <!-- 成功反馈：玻璃胶囊覆盖层，不参与布局，避免顶起底部面板 -->
-            <Border x:Name="SuccessToast"
-                    HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Margin="0,0,0,14" Padding="12,6" CornerRadius="14"
-                    Background="{ThemeResource ToastAcrylicBrush}"
+            <!-- 反馈条：与 macOS 版一致悬浮在画布右下角，不参与布局 -->
+            <Border x:Name="FeedbackBanner"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    MaxWidth="480"
+                    Margin="8" Padding="10,7" CornerRadius="16"
+                    Background="{ThemeResource FeedbackBannerBrush}"
                     BorderBrush="{ThemeResource PanelStrokeBrush}"
                     BorderThickness="1"
                     Translation="0,0,16"
@@ -78,19 +59,32 @@
                 <Border.Shadow>
                     <ThemeShadow/>
                 </Border.Shadow>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE73E;" FontSize="12"
-                              Foreground="{ThemeResource SystemFillColorSuccessBrush}"/>
-                    <TextBlock x:Name="ToastText" FontSize="12" VerticalAlignment="Center"
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <Ellipse x:Name="FeedbackInfoDot" Width="8" Height="8"
+                                 Fill="{ThemeResource FeedbackInfoBrush}" Visibility="Collapsed"/>
+                        <Ellipse x:Name="FeedbackSuccessDot" Width="8" Height="8"
+                                 Fill="{ThemeResource FeedbackSuccessBrush}" Visibility="Collapsed"/>
+                        <Ellipse x:Name="FeedbackErrorDot" Width="8" Height="8"
+                                 Fill="{ThemeResource FeedbackErrorBrush}" Visibility="Collapsed"/>
+                    </Grid>
+                    <TextBlock x:Name="FeedbackText" Grid.Column="1" FontSize="12" TextWrapping="Wrap"
+                               VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
-                </StackPanel>
+                </Grid>
             </Border>
         </Grid>
 
-        <!-- 底部面板：悬浮玻璃卡片，与 Android 一致的自上而下结构（信息 / 模式 / 子面板 / 选择与保存） -->
-        <Border Grid.Row="2" Margin="16,0,16,16"
-                Padding="16,12,16,14" CornerRadius="18"
-                Background="{ThemeResource PanelAcrylicBrush}"
+        <!-- 底部面板：与 macOS 版一致的悬浮玻璃卡片：
+             顶行 模式分段控件 + 选择/保存；有图后依次显示分隔线、当前模式操作、图片信息 -->
+        <Border x:Name="BottomPanel" Grid.Row="2"
+                Margin="16,0,16,16" Padding="16" CornerRadius="24"
+                MaxWidth="752" HorizontalAlignment="Stretch"
+                Background="{ThemeResource PanelSurfaceBrush}"
                 BorderBrush="{ThemeResource PanelStrokeBrush}"
                 BorderThickness="1"
                 Translation="0,0,24">
@@ -98,138 +92,144 @@
                 <ThemeShadow/>
             </Border.Shadow>
             <StackPanel MaxWidth="720" Spacing="10">
-                <InfoBar x:Name="Feedback" IsOpen="False"/>
-                <Border Background="{ThemeResource GlassChipBrush}"
-                        BorderBrush="{ThemeResource PanelStrokeBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="10,4">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 模式：剪裁 / 缩放 / 旋转（分段单选） -->
+                    <Border Grid.Column="0" Width="232" Padding="2" CornerRadius="8"
+                            Background="{ThemeResource SegmentedTrackBrush}"
+                            BorderBrush="{ThemeResource SegmentedTrackStrokeBrush}"
+                            BorderThickness="1">
+                        <Grid ColumnSpacing="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <RadioButton x:Name="ModeCrop" Grid.Column="0" Content="剪裁" GroupName="Mode"
+                                         Style="{StaticResource SegmentRadioButtonStyle}"
+                                         Checked="Mode_Checked"/>
+                            <RadioButton x:Name="ModeResize" Grid.Column="1" Content="缩放" GroupName="Mode"
+                                         Style="{StaticResource SegmentRadioButtonStyle}"
+                                         Checked="Mode_Checked"/>
+                            <RadioButton x:Name="ModeRotate" Grid.Column="2" Content="旋转" GroupName="Mode"
+                                         Style="{StaticResource SegmentRadioButtonStyle}"
+                                         Checked="Mode_Checked"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- 选择 / 保存：置于面板右上角，强调态随是否有图切换 -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="BtnPick" Content="选择图片"
+                                Style="{StaticResource PanelAccentButtonStyle}"
+                                Click="BtnPick_Click"/>
+                        <Button x:Name="BtnSave" Content="保存"
+                                Style="{StaticResource PanelButtonStyle}"
+                                Click="BtnSave_Click" IsEnabled="False"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 仅加载图片后显示：分隔线 / 当前模式操作区 / 信息行 -->
+                <StackPanel x:Name="EditorArea" Spacing="10" Visibility="Collapsed">
+                    <Border Height="1" Background="{ThemeResource DividerBrush}"/>
+
+                    <!-- 剪裁子面板：单行（比例分段选择 + 全图 / 应用剪裁） -->
+                    <Grid x:Name="CropControls" ColumnSpacing="12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <TextBlock Text="比例" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <Border Padding="2" CornerRadius="8"
+                                    Background="{ThemeResource SegmentedTrackBrush}"
+                                    BorderBrush="{ThemeResource SegmentedTrackStrokeBrush}"
+                                    BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <RadioButton x:Name="RatioFree" Content="自由" Tag="free" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="RatioOriginal" Content="原图" Tag="original" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="Ratio11" Content="1:1" Tag="1:1" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="Ratio43" Content="4:3" Tag="4:3" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="Ratio34" Content="3:4" Tag="3:4" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="Ratio169" Content="16:9" Tag="16:9" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                    <RadioButton x:Name="Ratio916" Content="9:16" Tag="9:16" GroupName="Ratio"
+                                                 Style="{StaticResource SegmentRadioButtonStyle}" Click="Ratio_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button x:Name="BtnFull" Content="全图" Style="{StaticResource PanelButtonStyle}"
+                                    Click="BtnFull_Click" IsEnabled="False"/>
+                            <Button x:Name="BtnApplyCrop" Content="应用剪裁"
+                                    Style="{StaticResource PanelAccentButtonStyle}"
+                                    Click="BtnApplyCrop_Click" IsEnabled="False"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 缩放子面板：单行（比例滑杆 + 快捷比例 + 应用缩放） -->
+                    <Grid x:Name="ResizeControls" ColumnSpacing="12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="比例" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <Slider x:Name="PercentSlider" Grid.Column="1" Minimum="10" Maximum="100"
+                                    SnapsTo="StepValues" StepFrequency="1" Value="50"
+                                    ValueChanged="PercentSlider_ValueChanged"
+                                    IsEnabled="False" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PercentText" Grid.Column="2" Text="50%" FontSize="14"
+                                       MinWidth="46" TextAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button x:Name="Btn25" Content="25%" Tag="25"
+                                    Style="{StaticResource PanelButtonStyle}"
+                                    Click="BtnQuick_Click" IsEnabled="False"/>
+                            <Button x:Name="Btn50" Content="50%" Tag="50"
+                                    Style="{StaticResource PanelButtonStyle}"
+                                    Click="BtnQuick_Click" IsEnabled="False"/>
+                            <Button x:Name="Btn75" Content="75%" Tag="75"
+                                    Style="{StaticResource PanelButtonStyle}"
+                                    Click="BtnQuick_Click" IsEnabled="False"/>
+                        </StackPanel>
+                        <Button x:Name="BtnApplyResize" Grid.Column="2" Content="应用缩放"
+                                Style="{StaticResource PanelAccentButtonStyle}"
+                                Click="BtnApplyResize_Click" IsEnabled="False"/>
+                    </Grid>
+
+                    <!-- 旋转子面板：向左 / 向右 90°，可连续旋转 -->
+                    <StackPanel x:Name="RotateControls" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <Button x:Name="BtnRotateLeft" Content="↺ 向左90°"
+                                Style="{StaticResource PanelButtonStyle}"
+                                Click="BtnRotateLeft_Click" IsEnabled="False"/>
+                        <Button x:Name="BtnRotateRight" Content="↻ 向右90°"
+                                Style="{StaticResource PanelButtonStyle}"
+                                Click="BtnRotateRight_Click" IsEnabled="False"/>
+                    </StackPanel>
+
                     <TextBlock x:Name="InfoText" FontSize="12"
                                TextTrimming="CharacterEllipsis"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                Text="请选择一张图片开始"/>
-                </Border>
-
-                <!-- 模式：剪裁 / 缩放 / 旋转 -->
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <RadioButton x:Name="ModeCrop" Grid.Column="0" Content="剪裁" GroupName="Mode"
-                                 HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
-                    <RadioButton x:Name="ModeResize" Grid.Column="1" Content="缩放" GroupName="Mode"
-                                 HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
-                    <RadioButton x:Name="ModeRotate" Grid.Column="2" Content="旋转" GroupName="Mode"
-                                 HorizontalAlignment="Stretch" Checked="Mode_Checked"/>
-                </Grid>
-
-                <!-- 剪裁子面板：比例锁定 + 全选 / 应用 -->
-                <StackPanel x:Name="CropControls" Spacing="8" Visibility="Collapsed">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="比例" VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                            <ToggleButton x:Name="RatioFree" Content="自由" Tag="free"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="Ratio11" Content="1:1" Tag="1:1"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="Ratio43" Content="4:3" Tag="4:3"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="Ratio34" Content="3:4" Tag="3:4"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="Ratio169" Content="16:9" Tag="16:9"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="Ratio916" Content="9:16" Tag="9:16"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                            <ToggleButton x:Name="RatioOriginal" Content="原图" Tag="original"
-                                          Click="Ratio_Click" CornerRadius="14" Padding="12,5" MinWidth="0"/>
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnFull" Content="全选" Click="BtnFull_Click" IsEnabled="False"/>
-                        <Button x:Name="BtnApplyCrop" Grid.Column="1" Content="应用剪裁"
-                                Style="{ThemeResource AccentButtonStyle}"
-                                Click="BtnApplyCrop_Click" IsEnabled="False"
-                                HorizontalAlignment="Stretch"/>
-                    </Grid>
                 </StackPanel>
-
-                <!-- 缩放子面板：比例滑杆 + 快捷比例 + 应用 -->
-                <StackPanel x:Name="ResizeControls" Spacing="8" Visibility="Collapsed">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="比例" VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        <Slider x:Name="PercentSlider" Grid.Column="1" Minimum="10" Maximum="100"
-                                SnapsTo="StepValues" StepFrequency="1" Value="50"
-                                ValueChanged="PercentSlider_ValueChanged"
-                                IsEnabled="False"/>
-                        <TextBlock x:Name="PercentText" Grid.Column="2" Text="50%" FontSize="16" MinWidth="46"
-                                   TextAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="Btn25" Grid.Column="0" Content="25%" Tag="25"
-                                Click="BtnQuick_Click" IsEnabled="False" HorizontalAlignment="Stretch"/>
-                        <Button x:Name="Btn50" Grid.Column="1" Content="50%" Tag="50"
-                                Click="BtnQuick_Click" IsEnabled="False" HorizontalAlignment="Stretch"/>
-                        <Button x:Name="Btn75" Grid.Column="2" Content="75%" Tag="75"
-                                Click="BtnQuick_Click" IsEnabled="False" HorizontalAlignment="Stretch"/>
-                    </Grid>
-
-                    <Button x:Name="BtnApplyResize" Content="应用缩放"
-                            Style="{ThemeResource AccentButtonStyle}"
-                            Click="BtnApplyResize_Click" IsEnabled="False"
-                            HorizontalAlignment="Stretch"/>
-                </StackPanel>
-
-                <!-- 旋转子面板：向左 / 向右 90°，可连续旋转 -->
-                <StackPanel x:Name="RotateControls" Spacing="8" Visibility="Collapsed">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnRotateLeft" Grid.Column="0" Content="向左旋转90°"
-                                Click="BtnRotateLeft_Click" IsEnabled="False"
-                                HorizontalAlignment="Stretch"/>
-                        <Button x:Name="BtnRotateRight" Grid.Column="1" Content="向右旋转90°"
-                                Click="BtnRotateRight_Click" IsEnabled="False"
-                                HorizontalAlignment="Stretch"/>
-                    </Grid>
-                </StackPanel>
-
-                <!-- 选择 / 保存：与 Android 一致放在最底部一行 -->
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Button x:Name="BtnPick" Grid.Column="0" Content="选择图片"
-                            Click="BtnPick_Click" HorizontalAlignment="Stretch"/>
-                    <Button x:Name="BtnSave" Grid.Column="1" Content="保存"
-                            Style="{ThemeResource AccentButtonStyle}"
-                            Click="BtnSave_Click" IsEnabled="False"
-                            HorizontalAlignment="Stretch"/>
-                </Grid>
             </StackPanel>
         </Border>
     </Grid>
