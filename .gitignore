@@ -1,6 +1,7 @@
 # ---------- 通用 ----------
 .DS_Store
 *.log
+/design-preview/
 
 # ---------- Android（android/） ----------
 .gradle/
