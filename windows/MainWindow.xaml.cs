@@ -5,6 +5,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using SkiaSharp;
 using System.Linq;
@@ -12,6 +13,8 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Storage.Pickers;
+using Windows.UI;
+using Windows.UI.ViewManagement;
 
 namespace ImageResize;
 
@@ -39,26 +42,51 @@ public sealed partial class MainWindow : Window
     /// <summary>画布内缩（逻辑像素）：给剪裁框描边留白，避免贴边时溢出图片边界。</summary>
     private const double CanvasInset = 12;
 
+    /// <summary>自定义系统背景（桌面亚克力 Thin / Mica Alt 回退）。</summary>
+    private readonly FluentBackdrop _backdrop = new();
+    private readonly AccessibilitySettings _accessibility = new();
+    private readonly UISettings _uiSettings = new();
+    private Microsoft.UI.System.ThemeSettings? _themeSettings;
+
     public MainWindow()
     {
         InitializeComponent();
         Title = "图片工具";
 
-        // 背景材质：Win11 用 Mica（跟随系统深浅色）；不支持的旧系统退回亚克力
-        if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
+        // 高对比度 / 系统颜色在运行中变化时同步刷新（部分事件在后台线程触发，切回 UI 线程）
+        try
         {
-            SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
+            _themeSettings = Microsoft.UI.System.ThemeSettings.CreateForWindowId(AppWindow.Id);
+            _themeSettings.Changed += (_, _) => DispatcherQueue.TryEnqueue(ApplyChromeTheme);
         }
-        else if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported())
+        catch
         {
-            SystemBackdrop = new Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop();
+            _themeSettings = null;
+        }
+        try
+        {
+            _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(ApplyChromeTheme);
+        }
+        catch
+        {
+            // 颜色设置事件不可用时保持当前主题
         }
 
-        // 标题栏：内容延伸进标题栏，让 Mica 覆盖到窗口顶部；拖动区只放标题，不放交互控件
+        // 背景材质：自定义 SystemBackdrop 优先桌面亚克力（真模糊）并带主题染色
+        _backdrop.AttachStateChanged += ApplyChromeTheme;
+        ApplyChromeTheme();
+        SystemBackdrop = _backdrop;
+
+        // 标题栏：内容延伸进标题栏，让背景材质覆盖到窗口顶部；拖动区只放标题，不放交互控件
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionColors();
+        RootGrid.ActualThemeChanged += (_, _) =>
+        {
+            UpdateCaptionColors();
+            ApplyChromeTheme();
+        };
         UpdateCaptionColors();
+        Activated += MainWindow_Activated;
 
         // WinUI 运行时不接受 XAML 里的 IsChecked="True"（ToggleButton.IsChecked 赋值失败），在代码中设置
         ModeCrop.IsChecked = true;
@@ -106,6 +134,53 @@ public sealed partial class MainWindow : Window
         };
 
         UpdateModeUi();
+    }
+
+    private bool IsDarkTheme()
+    {
+        var theme = RootGrid.ActualTheme;
+        if (theme == ElementTheme.Dark) return true;
+        if (theme == ElementTheme.Light) return false;
+        return Application.Current.RequestedTheme == ApplicationTheme.Dark;
+    }
+
+    /// <summary>同步系统背景与标题栏的深浅色 / 高对比度状态，并在控制器不可用时提供纯色兜底。</summary>
+    private void ApplyChromeTheme()
+    {
+        bool dark = IsDarkTheme();
+        bool highContrast = false;
+        Color hcColor = Color.FromArgb(255, 0, 0, 0);
+        try
+        {
+            highContrast = _themeSettings?.HighContrast ?? _accessibility.HighContrast;
+            if (highContrast) hcColor = _uiSettings.GetColorValue(UIColorType.Background);
+        }
+        catch
+        {
+            // 辅助功能/颜色设置不可用时按普通主题处理
+        }
+
+        _backdrop.SetTheme(dark, highContrast, hcColor);
+
+        // 仅在实际挂载成功时保持透明让系统背景透出；不支持或挂载失败时提供纯色兜底
+        if (_backdrop.IsAttached)
+        {
+            RootGrid.Background = null;
+        }
+        else
+        {
+            RootGrid.Background = new SolidColorBrush(highContrast
+                ? hcColor
+                : dark
+                    ? Color.FromArgb(255, 0x0B, 0x0F, 0x14)
+                    : Color.FromArgb(255, 0xF5, 0xF7, 0xFA));
+        }
+    }
+
+    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        bool active = args.WindowActivationState != WindowActivationState.Deactivated;
+        _backdrop.SetActive(active);
     }
 
     /// <summary>自定义标题栏后，最小化/最大化/关闭按钮需透明底并手动跟随深浅色。</summary>

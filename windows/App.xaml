@@ -8,6 +8,57 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- 玻璃材质：底部面板 / 信息胶囊 / Toast。应用内亚克力叠加在窗口模糊背景上，呈现透亮玻璃质感 -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <AcrylicBrush x:Key="PanelAcrylicBrush"
+                                  TintColor="#FFFFFF" TintOpacity="0.22" TintLuminosityOpacity="0.50"
+                                  FallbackColor="#F4F9FF"/>
+                    <AcrylicBrush x:Key="GlassChipBrush"
+                                  TintColor="#FFFFFF" TintOpacity="0.24" TintLuminosityOpacity="0.52"
+                                  FallbackColor="#FAFCFF"/>
+                    <AcrylicBrush x:Key="ToastAcrylicBrush"
+                                  TintColor="#FFFFFF" TintOpacity="0.24" TintLuminosityOpacity="0.55"
+                                  FallbackColor="#FFFFFF"/>
+                    <LinearGradientBrush x:Key="PanelStrokeBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#F2FFFFFF" Offset="0"/>
+                        <GradientStop Color="#99FFFFFF" Offset="0.45"/>
+                        <GradientStop Color="#40FFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="EmptyCardBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#D9FFFFFF" Offset="0"/>
+                        <GradientStop Color="#80FFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <AcrylicBrush x:Key="PanelAcrylicBrush"
+                                  TintColor="#1A2330" TintOpacity="0.34" TintLuminosityOpacity="0.28"
+                                  FallbackColor="#151C26"/>
+                    <AcrylicBrush x:Key="GlassChipBrush"
+                                  TintColor="#FFFFFF" TintOpacity="0.07" TintLuminosityOpacity="0.12"
+                                  FallbackColor="#1C2531"/>
+                    <AcrylicBrush x:Key="ToastAcrylicBrush"
+                                  TintColor="#1A2330" TintOpacity="0.36" TintLuminosityOpacity="0.30"
+                                  FallbackColor="#18202B"/>
+                    <LinearGradientBrush x:Key="PanelStrokeBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#40FFFFFF" Offset="0"/>
+                        <GradientStop Color="#1FFFFFFF" Offset="0.45"/>
+                        <GradientStop Color="#0DFFFFFF" Offset="1"/>
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="EmptyCardBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#80141B26" Offset="0"/>
+                        <GradientStop Color="#4D141B26" Offset="1"/>
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="PanelAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="GlassChipBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="ToastAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="PanelStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="EmptyCardBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -16,13 +16,13 @@
         <Grid x:Name="AppTitleBar" Grid.Row="0" Height="32" Padding="16,0,16,0" Background="Transparent">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xEB9F;" FontSize="14"
-                          Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
-                <TextBlock Text="图片工具" FontSize="12" VerticalAlignment="Center"/>
+                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBlock Text="图片工具" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
         <!-- 画布：图片 + 裁剪覆盖层 + 空态提示 + 忙碌指示 + 成功小字（覆盖层） -->
-        <Grid x:Name="CanvasHost" Grid.Row="1" Margin="16,8,16,12"
+        <Grid x:Name="CanvasHost" Grid.Row="1" Margin="16,6,16,10"
               Background="Transparent"
               AllowDrop="True"
               DragOver="CanvasHost_DragOver"
@@ -30,35 +30,83 @@
               SizeChanged="CanvasHost_SizeChanged">
             <Image x:Name="ImageCtrl" Stretch="Uniform" Margin="12"/>
             <controls:CropOverlay x:Name="CropOverlay" Visibility="Collapsed"/>
-            <TextBlock x:Name="EmptyHint" Text="请选择一张图片开始"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+
+            <!-- 空态：玻璃卡片 + 明确的操作引导 -->
+            <Border x:Name="EmptyHint"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MaxWidth="420" Margin="24" Padding="28,26,28,24"
+                    CornerRadius="24"
+                    Background="{ThemeResource EmptyCardBrush}"
+                    BorderBrush="{ThemeResource PanelStrokeBrush}"
+                    BorderThickness="1"
+                    Translation="0,0,20"
+                    IsHitTestVisible="False">
+                <Border.Shadow>
+                    <ThemeShadow/>
+                </Border.Shadow>
+                <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <Border Width="64" Height="64" CornerRadius="20"
+                            HorizontalAlignment="Center"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}">
+                        <FontIcon Glyph="&#xEB9F;" FontSize="28"
+                                  Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                    </Border>
+                    <TextBlock Text="拖入图片开始编辑" FontSize="18" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock Text="或点击下方「选择图片」" FontSize="12"
+                               HorizontalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="支持 JPG · PNG · WebP · HEIC" FontSize="11"
+                               HorizontalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                </StackPanel>
+            </Border>
+
             <ProgressRing x:Name="BusyRing" Width="48" Height="48"
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsActive="False" Visibility="Collapsed"/>
-            <!-- 成功反馈：一行小字覆盖层，不参与布局，避免顶起底部面板 -->
+
+            <!-- 成功反馈：玻璃胶囊覆盖层，不参与布局，避免顶起底部面板 -->
             <Border x:Name="SuccessToast"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Margin="0,0,0,10" Padding="10,4" CornerRadius="8"
-                    Background="{ThemeResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    Margin="0,0,0,14" Padding="12,6" CornerRadius="14"
+                    Background="{ThemeResource ToastAcrylicBrush}"
+                    BorderBrush="{ThemeResource PanelStrokeBrush}"
                     BorderThickness="1"
+                    Translation="0,0,16"
                     IsHitTestVisible="False" Visibility="Collapsed">
-                <TextBlock x:Name="ToastText" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <Border.Shadow>
+                    <ThemeShadow/>
+                </Border.Shadow>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE73E;" FontSize="12"
+                              Foreground="{ThemeResource SystemFillColorSuccessBrush}"/>
+                    <TextBlock x:Name="ToastText" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                </StackPanel>
             </Border>
         </Grid>
 
-        <!-- 底部面板：与 Android 一致的自上而下结构（信息 / 模式 / 子面板 / 选择与保存） -->
-        <Border Grid.Row="2" Padding="16,10,16,14"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                BorderThickness="0,1,0,0">
+        <!-- 底部面板：悬浮玻璃卡片，与 Android 一致的自上而下结构（信息 / 模式 / 子面板 / 选择与保存） -->
+        <Border Grid.Row="2" Margin="16,0,16,16"
+                Padding="16,12,16,14" CornerRadius="18"
+                Background="{ThemeResource PanelAcrylicBrush}"
+                BorderBrush="{ThemeResource PanelStrokeBrush}"
+                BorderThickness="1"
+                Translation="0,0,24">
+            <Border.Shadow>
+                <ThemeShadow/>
+            </Border.Shadow>
             <StackPanel MaxWidth="720" Spacing="10">
                 <InfoBar x:Name="Feedback" IsOpen="False"/>
-                <TextBlock x:Name="InfoText" FontSize="12"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="请选择一张图片开始"/>
+                <Border Background="{ThemeResource GlassChipBrush}"
+                        BorderBrush="{ThemeResource PanelStrokeBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="10,4">
+                    <TextBlock x:Name="InfoText" FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="请选择一张图片开始"/>
+                </Border>
 
                 <!-- 模式：剪裁 / 缩放 / 旋转 -->
                 <Grid ColumnSpacing="8">
