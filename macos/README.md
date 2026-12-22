@@ -12,7 +12,7 @@ Windows 桌面图片小工具 [image-resize-win](../windows) 的 macOS 版（Swi
 - **加载**：自动按 EXIF 摆正方向；最长边超过 4096px 的工作区自动降采样。
 - **格式保持**：按文件头魔数嗅探 JPEG/PNG/WebP/HEIF，保存保持原格式。
 - **桌面化**：文件选择/另存为对话框（默认原格式单选）、拖放打开、命令行 `ImageResize 图片路径` 直接打开、深浅色跟随系统。
-- **窗口材质**：桌面透过整窗背景模糊显示。使用 Xcode 26 或更新版本打包后，macOS 26 及以上还会显示 Liquid Glass 编辑面板与操作提示。
+- **窗口材质**：桌面透过整窗背景模糊显示。macOS 26 及以上（Xcode 26+ 打包）整窗背景与编辑面板均为 Liquid Glass；旧系统回退到 `NSVisualEffectView` 的 `.underWindowBackground` 材质。
 
 ## 与 Windows 版的差异
 
