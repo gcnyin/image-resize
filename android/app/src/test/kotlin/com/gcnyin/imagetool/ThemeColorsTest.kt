@@ -3,6 +3,7 @@ package com.gcnyin.imagetool
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
@@ -97,7 +98,8 @@ class ThemeColorsTest {
 
         assertEquals(color(ctx, R.color.canvas_bg), (root.background as ColorDrawable).color)
         val panel = root.findViewById<View>(R.id.panel)
-        assertEquals(color(ctx, R.color.panel_bg), (panel.background as ColorDrawable).color)
+        assertTrue("浅色面板应使用玻璃 layer-list 背景", panel.background is LayerDrawable)
+        assertTrue("悬浮面板应带阴影", panel.elevation > 0f)
         assertEquals(
             color(ctx, R.color.accent_text),
             root.findViewById<TextView>(R.id.tvPercent).currentTextColor,
@@ -117,7 +119,8 @@ class ThemeColorsTest {
 
         assertEquals(color(ctx, R.color.canvas_bg), (root.background as ColorDrawable).color)
         val panel = root.findViewById<View>(R.id.panel)
-        assertEquals(color(ctx, R.color.panel_bg), (panel.background as ColorDrawable).color)
+        assertTrue("深色面板应使用玻璃 layer-list 背景", panel.background is LayerDrawable)
+        assertTrue("悬浮面板应带阴影", panel.elevation > 0f)
         assertEquals(
             color(ctx, R.color.accent_text),
             root.findViewById<TextView>(R.id.tvPercent).currentTextColor,

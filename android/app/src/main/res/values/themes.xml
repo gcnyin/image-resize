@@ -10,7 +10,7 @@
         <item name="colorAccent">@color/primary</item>
         <item name="android:windowBackground">@color/canvas_bg</item>
         <item name="android:statusBarColor">@color/canvas_bg</item>
-        <item name="android:navigationBarColor">@color/panel_bg</item>
+        <item name="android:navigationBarColor">@color/canvas_bg</item>
     </style>
 
     <!-- 浅色：系统栏用深色图标 -->

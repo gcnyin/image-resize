@@ -1,13 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetLeft="4dp" android:insetRight="4dp"
-    android:insetTop="6dp" android:insetBottom="6dp">
-    <ripple android:color="?attr/colorControlHighlight">
-        <item>
-            <shape>
-                <solid android:color="@color/apply_fill" />
-                <corners android:radius="8dp" />
-            </shape>
-        </item>
-    </ripple>
-</inset>
+<!-- 应用按钮：启用时实心强调色（对齐 macOS .borderedProminent / Windows AccentButtonStyle）。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/button_surface" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/button_stroke_disabled" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/primary" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/primary" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</ripple>

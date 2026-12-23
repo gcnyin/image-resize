@@ -1,319 +1,498 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/canvas_bg"
     android:orientation="vertical">
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <ImageView
-            android:id="@+id/ivImage"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/empty_hint"
-            android:padding="12dp"
-            android:scaleType="fitCenter" />
-
-        <com.gcnyin.imagetool.CropOverlayView
-            android:id="@+id/cropOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvEmpty"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/empty_hint"
-            android:textColor="@color/text_hint"
-            android:textSize="15sp" />
-    </FrameLayout>
-
+    <!-- 顶栏：只放文件级操作（选择图片 / 保存），与下方编辑面板分离。 -->
     <LinearLayout
-        android:id="@+id/panel"
+        android:id="@+id/appBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/panel_bg"
-        android:orientation="vertical"
-        android:padding="12dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="4dp">
+
+        <FrameLayout
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:background="@drawable/bg_brand_tile">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_image_plus"
+                app:tint="@color/on_primary" />
+        </FrameLayout>
 
         <TextView
-            android:id="@+id/tvInfo"
+            android:id="@+id/tvAppTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/app_name"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/btnPick"
+            style="@style/EditorButton.Compact"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pick_image" />
+
+        <Button
+            android:id="@+id/btnSave"
+            style="@style/EditorButton.Compact"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:enabled="false"
+            android:text="@string/save" />
+    </LinearLayout>
+
+    <!-- 编辑区：竖屏「画布在上、编辑面板在下」；手机横屏由代码切为左右布局。 -->
+    <LinearLayout
+        android:id="@+id/editorArea"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- 画布：图片 + 剪裁覆盖层 + 空态卡片 + 忙碌指示 + 反馈胶囊 -->
+        <FrameLayout
+            android:id="@+id/canvasHost"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/ivImage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/image_preview"
+                android:padding="12dp"
+                android:scaleType="fitCenter" />
+
+            <com.gcnyin.imagetool.CropOverlayView
+                android:id="@+id/cropOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <!-- 空态：玻璃卡片 + 图标块 + 引导文案，对齐 macOS / Windows 的空态卡片 -->
+            <LinearLayout
+                android:id="@+id/emptyCard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layout_marginStart="24dp"
+                android:layout_marginEnd="24dp"
+                android:background="@drawable/bg_empty_card"
+                android:elevation="10dp"
+                android:gravity="center_horizontal"
+                android:minWidth="@dimen/empty_card_min_width"
+                android:orientation="vertical"
+                android:padding="@dimen/empty_card_padding">
+
+                <FrameLayout
+                    android:layout_width="@dimen/empty_icon_size"
+                    android:layout_height="@dimen/empty_icon_size"
+                    android:background="@drawable/bg_icon_tile">
+
+                    <ImageView
+                        android:layout_width="@dimen/empty_icon_glyph"
+                        android:layout_height="@dimen/empty_icon_glyph"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_image_plus"
+                        app:tint="@color/on_primary" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvEmptyTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/empty_title_margin_top"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="@string/empty_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/empty_title_size" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="@string/empty_hint"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/empty_formats_margin_top"
+                    android:gravity="center"
+                    android:text="@string/empty_supported"
+                    android:textColor="@color/text_hint"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/busyIndicator"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/primary"
+                android:visibility="gone" />
+
+            <!-- 反馈胶囊：替代系统 Toast，浮在画布底部（对齐 Windows SuccessToast） -->
+            <LinearLayout
+                android:id="@+id/feedbackToast"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_toast"
+                android:elevation="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/toastDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_toast_dot" />
+
+                <TextView
+                    android:id="@+id/toastText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:maxWidth="300dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- 底部悬浮玻璃面板（编辑层）：先隐藏，选图后显示；无图时不展示无效控件 -->
+        <FrameLayout
+            android:id="@+id/panelHost"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/no_image"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
-
-        <RadioGroup
-            android:id="@+id/modeGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:textColor="@color/mode_text"
-                android:id="@+id/rbCrop"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:checked="true"
-                android:text="@string/mode_crop" />
-
-            <RadioButton
-                android:textColor="@color/mode_text"
-                android:id="@+id/rbResize"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/mode_resize" />
-
-            <RadioButton
-                android:textColor="@color/mode_text"
-                android:id="@+id/rbRotate"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/mode_rotate" />
-        </RadioGroup>
-
-        <LinearLayout
-            android:id="@+id/cropControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp"
             android:visibility="gone">
 
-            <HorizontalScrollView
+            <LinearLayout
+                android:id="@+id/panel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:scrollbars="none">
+                android:background="@drawable/bg_panel"
+                android:elevation="12dp"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="14dp">
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
+                <RadioGroup
+                    android:id="@+id/modeGroup"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <Button
-                        android:id="@+id/btnRatioFree"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
+                    <RadioButton
+                        android:id="@+id/rbCrop"
+                        style="@style/ModeButton"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_free" />
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="@string/mode_crop" />
 
-                    <Button
-                        android:id="@+id/btnRatioOriginal"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
+                    <RadioButton
+                        android:id="@+id/rbResize"
+                        style="@style/ModeButton"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_original" />
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/mode_resize" />
 
-                    <Button
-                        android:id="@+id/btnRatioSquare"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
+                    <RadioButton
+                        android:id="@+id/rbRotate"
+                        style="@style/ModeButton"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_1_1" />
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="@string/mode_rotate" />
+                </RadioGroup>
 
-                    <Button
-                        android:id="@+id/btnRatio43"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_4_3" />
+                <LinearLayout
+                    android:id="@+id/cropControls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <Button
-                        android:id="@+id/btnRatio34"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
+                    <!-- 七个比例一屏排开（等宽分段），不再横向滚动藏住 16:9 / 9:16 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_3_4" />
+                        android:orientation="horizontal">
 
-                    <Button
-                        android:id="@+id/btnRatio169"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:text="@string/ratio_16_9" />
+                        <Button
+                            android:id="@+id/btnRatioFree"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_free" />
 
-                    <Button
-                        android:id="@+id/btnRatio916"
-                        style="@style/EditorButton.Ratio"
-                        android:layout_width="wrap_content"
+                        <Button
+                            android:id="@+id/btnRatioOriginal"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_original" />
+
+                        <Button
+                            android:id="@+id/btnRatioSquare"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_1_1" />
+
+                        <Button
+                            android:id="@+id/btnRatio43"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_4_3" />
+
+                        <Button
+                            android:id="@+id/btnRatio34"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_3_4" />
+
+                        <Button
+                            android:id="@+id/btnRatio169"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_16_9" />
+
+                        <Button
+                            android:id="@+id/btnRatio916"
+                            style="@style/EditorButton.Ratio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/ratio_9_16" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/ratio_9_16" />
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnFull"
+                            style="@style/EditorButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/select_full" />
+
+                        <Button
+                            android:id="@+id/btnApplyCrop"
+                            style="@style/EditorButton.Apply"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/apply_crop" />
+                    </LinearLayout>
                 </LinearLayout>
-            </HorizontalScrollView>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnFull"
-                    style="@style/EditorButton"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:id="@+id/resizeControls"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/select_full" />
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                <Button
-                    android:id="@+id/btnApplyCrop"
-                    style="@style/EditorButton.Apply"
-                    android:layout_width="0dp"
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/percent_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+
+                        <SeekBar
+                            android:id="@+id/seekPercent"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:min="10"
+                            android:progress="100"
+                            android:progressBackgroundTint="@color/seekbar_track"
+                            android:progressTint="@color/primary"
+                            android:splitTrack="false"
+                            android:thumbTint="@color/primary" />
+
+                        <TextView
+                            android:id="@+id/tvPercent"
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="end"
+                            android:text="@string/percent_100"
+                            android:textColor="@color/accent_text"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- 快捷比例与应用同一行（对齐 macOS 26 的 HStack 组合），少占一行 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn25"
+                            style="@style/EditorButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/percent_25" />
+
+                        <Button
+                            android:id="@+id/btn50"
+                            style="@style/EditorButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/percent_50" />
+
+                        <Button
+                            android:id="@+id/btn75"
+                            style="@style/EditorButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/percent_75" />
+
+                        <Button
+                            android:id="@+id/btnApplyResize"
+                            style="@style/EditorButton.Apply"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1.45"
+                            android:text="@string/apply_resize" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rotateControls"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/apply_crop" />
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <Button
+                        android:id="@+id/btnRotateLeft"
+                        style="@style/EditorButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/rotate_left" />
+
+                    <Button
+                        android:id="@+id/btnRotateRight"
+                        style="@style/EditorButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="@string/rotate_right" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/infoChip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_glass_chip"
+                    android:paddingStart="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="5dp">
+
+                    <TextView
+                        android:id="@+id/tvInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/no_image"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </FrameLayout>
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/resizeControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/percent_label"
-                    android:textColor="@color/text_secondary" />
-
-                <SeekBar
-                    android:id="@+id/seekPercent"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:max="100"
-                    android:min="10"
-                    android:progress="100" />
-
-                <TextView
-                    android:id="@+id/tvPercent"
-                    android:layout_width="52dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:text="@string/percent_100"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/accent_text"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btn25"
-                    style="@style/EditorButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/percent_25" />
-
-                <Button
-                    android:id="@+id/btn50"
-                    style="@style/EditorButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/percent_50" />
-
-                <Button
-                    android:id="@+id/btn75"
-                    style="@style/EditorButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/percent_75" />
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/btnApplyResize"
-                style="@style/EditorButton.Apply"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/apply_resize" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rotateControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <Button
-                android:id="@+id/btnRotateLeft"
-                style="@style/EditorButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/rotate_left" />
-
-            <Button
-                android:id="@+id/btnRotateRight"
-                style="@style/EditorButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="@string/rotate_right" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnPick"
-                style="@style/EditorButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/pick_image" />
-
-            <Button
-                android:id="@+id/btnSave"
-                style="@style/EditorButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:enabled="false"
-                android:text="@string/save" />
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>

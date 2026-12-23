@@ -7,6 +7,10 @@
         <item name="android:stateListAnimator">@null</item>
         <item name="android:elevation">0dp</item>
         <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/action_text</item>
         <item name="android:textAllCaps">false</item>
     </style>
@@ -19,8 +23,29 @@
     <style name="EditorButton.Ratio">
         <item name="android:background">@drawable/bg_ratio_option</item>
         <item name="android:textColor">@color/ratio_option_text</item>
-        <item name="android:minWidth">56dp</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">12dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <!-- 面板头部的小按钮（选择图片 / 保存）：内容宽度、13sp，给模式分段留出空间。 -->
+    <style name="EditorButton.Compact">
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <!-- 剪裁 / 缩放 / 旋转 三段式切换：隐藏 RadioButton 圆点，改成平铺的圆角分段按钮。 -->
+    <style name="ModeButton" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:background">@drawable/bg_mode_option</item>
+        <item name="android:button">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textColor">@color/mode_text</item>
+        <item name="android:textSize">14sp</item>
     </style>
 </resources>

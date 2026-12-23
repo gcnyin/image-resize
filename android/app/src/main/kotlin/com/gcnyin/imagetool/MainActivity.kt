@@ -1,15 +1,23 @@
 package com.gcnyin.imagetool
 
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Outline
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.text.parseAsHtml
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -29,6 +37,8 @@ class MainActivity : AppCompatActivity() {
         internal const val BUSY_UI_DELAY_MS = 200L
     }
 
+    private enum class FeedbackKind { INFO, SUCCESS, ERROR }
+
     private lateinit var binding: ActivityMainBinding
 
     /** 当前编辑中的位图（加载 → 剪裁/缩放循环替换）。 */
@@ -40,6 +50,9 @@ class MainActivity : AppCompatActivity() {
     private var busy = false
     private var visualBusy = false
     private var busyUiJob: Job? = null
+    private var feedbackJob: Job? = null
+    /** 面板容器的基础留白（不含系统栏 inset），随竖屏底部 / 横屏右侧布局切换。 */
+    private var panelHostBasePadding = intArrayOf(0, 0, 0, 0)
 
     private val checkedModeTypeface: Typeface by lazy {
         Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -57,6 +70,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupPanelOutline()
+        applyResponsiveLayout()
         applySystemBarInsets()
 
         binding.btnPick.setOnClickListener { if (!busy) pickImage.launch("image/*") }
@@ -98,6 +113,69 @@ class MainActivity : AppCompatActivity() {
         updateAspectRatioUi()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyResponsiveLayout()
+    }
+
+    /**
+     * 响应式布局：
+     * - 竖屏 / 宽屏：底部悬浮面板（宽屏限宽 720dp 内容，对齐桌面版 MaxWidth）；
+     * - 横屏且高度紧张（手机横屏）：面板改为右侧工具栏，避免底部面板把画布挤成一条。
+     * 顶栏固定在上方，只有编辑区翻转；布局只有一份 XML，旋转时由这里改方向与权重，
+     * 不重建 Activity，保留编辑状态。
+     */
+    private fun applyResponsiveLayout() {
+        val config = resources.configuration
+        val sidePanel = config.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            config.screenHeightDp < 600 && config.screenWidthDp >= 480
+
+        binding.editorArea.orientation =
+            if (sidePanel) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+
+        val horizontalMargin = resources.getDimensionPixelSize(R.dimen.panel_margin_horizontal)
+        val bottomMargin = resources.getDimensionPixelSize(R.dimen.panel_margin_bottom)
+        val sideMargin = resources.getDimensionPixelSize(R.dimen.panel_side_margin)
+
+        val canvasLp = binding.canvasHost.layoutParams as LinearLayout.LayoutParams
+        val panelLp = binding.panelHost.layoutParams as LinearLayout.LayoutParams
+        val panelContentLp = binding.panel.layoutParams as FrameLayout.LayoutParams
+        if (sidePanel) {
+            canvasLp.width = 0
+            canvasLp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            canvasLp.weight = 1f
+            panelLp.width = resources.getDimensionPixelSize(R.dimen.panel_side_width)
+            panelLp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            panelLp.weight = 0f
+            panelLp.gravity = Gravity.NO_GRAVITY
+            panelContentLp.gravity = Gravity.CENTER_VERTICAL
+            panelHostBasePadding = intArrayOf(sideMargin, sideMargin, sideMargin, sideMargin)
+        } else {
+            canvasLp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            canvasLp.height = 0
+            canvasLp.weight = 1f
+            val maxWidth = resources.getDimensionPixelSize(R.dimen.panel_max_width)
+            val screenWidthPx = config.screenWidthDp * resources.displayMetrics.density
+            panelLp.width =
+                if (screenWidthPx > maxWidth) maxWidth else ViewGroup.LayoutParams.MATCH_PARENT
+            panelLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            panelLp.weight = 0f
+            panelLp.gravity = Gravity.CENTER_HORIZONTAL
+            panelContentLp.gravity = Gravity.TOP
+            panelHostBasePadding = intArrayOf(horizontalMargin, 0, horizontalMargin, bottomMargin)
+        }
+        binding.canvasHost.layoutParams = canvasLp
+        binding.panelHost.layoutParams = panelLp
+        binding.panel.layoutParams = panelContentLp
+        binding.panelHost.setPadding(
+            panelHostBasePadding[0],
+            panelHostBasePadding[1],
+            panelHostBasePadding[2],
+            panelHostBasePadding[3],
+        )
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
     /**
      * Android 15（API 35）起系统对 targetSdk>=35 强制 edge-to-edge，布局会一直铺到
      * 状态栏 / 导航栏下面；这里自己把内容让开，避免照片顶部被状态栏压住、底部按钮被
@@ -105,26 +183,30 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applySystemBarInsets() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val panel = binding.panel
-        val panelPadding = intArrayOf(
-            panel.paddingLeft,
-            panel.paddingTop,
-            panel.paddingRight,
-            panel.paddingBottom,
-        )
+        val panelHost = binding.panelHost
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
-            // 画布避开顶部/侧边；底部留给面板自己撑出，让面板背景铺到导航栏下面。
+            // 画布避开顶部/侧边；底部留给悬浮面板自己撑出，让面板底部留白铺到导航栏下面。
             view.setPadding(bars.left, bars.top, bars.right, 0)
-            panel.setPadding(
-                panelPadding[0],
-                panelPadding[1],
-                panelPadding[2],
-                panelPadding[3] + bars.bottom,
+            panelHost.setPadding(
+                panelHostBasePadding[0],
+                panelHostBasePadding[1],
+                panelHostBasePadding[2],
+                panelHostBasePadding[3] + bars.bottom,
             )
             insets
+        }
+    }
+
+    /** 面板背景是 layer-list（渐变填充 + 渐变描边），默认 outline 是直角；这里补上圆角轮廓让阴影也圆角。 */
+    private fun setupPanelOutline() {
+        val radius = resources.getDimension(R.dimen.panel_corner_radius)
+        binding.panel.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
         }
     }
 
@@ -140,11 +222,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 applyLoadedImage(img)
             } catch (t: Throwable) {
-                Toast.makeText(
-                    this@MainActivity,
+                showFeedback(
                     getString(R.string.load_failed, t.message.orEmpty()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    FeedbackKind.ERROR,
+                )
             } finally {
                 endBusy()
                 updateModeUi()
@@ -159,6 +240,7 @@ class MainActivity : AppCompatActivity() {
         binding.cropOverlay.resetToFull()
         syncImageRect()
         updateAspectRatioUi()
+        updateModeUi()
     }
 
     // ---------------------------------------------------------------- 剪裁 / 缩放 / 旋转
@@ -168,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         val bmp = current ?: return
         val norm = binding.cropOverlay.cropRectNorm()
         if (norm.width() >= 0.999f && norm.height() >= 0.999f) {
-            Toast.makeText(this, getString(R.string.crop_no_change), Toast.LENGTH_SHORT).show()
+            showFeedback(getString(R.string.crop_no_change))
             return
         }
         runImageOp(getString(R.string.mode_crop)) { ImageOps.crop(bmp, norm, selectedRatio) }
@@ -179,7 +261,7 @@ class MainActivity : AppCompatActivity() {
         val bmp = current ?: return
         val percent = binding.seekPercent.progress
         if (percent >= 100) {
-            Toast.makeText(this, getString(R.string.resize_no_change), Toast.LENGTH_SHORT).show()
+            showFeedback(getString(R.string.resize_no_change))
             return
         }
         runImageOp(getString(R.string.mode_resize)) { ImageOps.scaleByPercent(bmp, percent) }
@@ -201,17 +283,15 @@ class MainActivity : AppCompatActivity() {
                 replaceBitmap(next)
                 syncImageRect()
                 binding.cropOverlay.recenterToAspect()
-                Toast.makeText(
-                    this@MainActivity,
+                showFeedback(
                     getString(R.string.operation_done, name, next.width, next.height),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                    FeedbackKind.SUCCESS,
+                )
             } catch (t: Throwable) {
-                Toast.makeText(
-                    this@MainActivity,
+                showFeedback(
                     getString(R.string.operation_failed, name, t.message.orEmpty()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    FeedbackKind.ERROR,
+                )
             } finally {
                 endBusy()
                 updateModeUi()
@@ -242,17 +322,15 @@ class MainActivity : AppCompatActivity() {
                     ImageSaver.save(applicationContext, enc.bytes, enc.mime)
                 }
                 val kb = (enc.bytes.size + 1023) / 1024
-                Toast.makeText(
-                    this@MainActivity,
+                showFeedback(
                     getString(R.string.saved_to_gallery, path, kb),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    FeedbackKind.SUCCESS,
+                )
             } catch (t: Throwable) {
-                Toast.makeText(
-                    this@MainActivity,
+                showFeedback(
                     getString(R.string.save_failed, t.message.orEmpty()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    FeedbackKind.ERROR,
+                )
             } finally {
                 endBusy()
             }
@@ -334,7 +412,9 @@ class MainActivity : AppCompatActivity() {
             val target = if (mode.isChecked) checkedModeTypeface else Typeface.DEFAULT
             if (mode.typeface != target) mode.typeface = target
         }
-        binding.tvEmpty.visibility = if (has) View.GONE else View.VISIBLE
+        binding.emptyCard.visibility = if (has) View.GONE else View.VISIBLE
+        // 没有图片时整块编辑面板收起，空态只保留顶栏的文件操作。
+        binding.panelHost.visibility = if (has) View.VISIBLE else View.GONE
         binding.cropOverlay.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.cropControls.visibility = if (has && cropMode) View.VISIBLE else View.GONE
         binding.resizeControls.visibility = if (has && resizeMode) View.VISIBLE else View.GONE
@@ -389,6 +469,34 @@ class MainActivity : AppCompatActivity() {
         binding.rbResize.isEnabled = enabled
         binding.rbRotate.isEnabled = enabled
         binding.btnSave.isEnabled = has && enabled
+        // 载入大图时先隐藏空态卡片并显示转圈；短操作不触发这段（延迟 200ms 才置灰）。
+        binding.emptyCard.visibility = if (current == null && !visualBusy) View.VISIBLE else View.GONE
+        binding.busyIndicator.visibility = if (visualBusy) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * 浮在画布底部的反馈胶囊（替代系统 Toast，样式对齐桌面端的成功小字/提示条）。
+     * 新消息会重置自动消失计时；错误提示多留 2 秒，便于看清失败原因。
+     */
+    private fun showFeedback(
+        message: String,
+        kind: FeedbackKind = FeedbackKind.INFO,
+        durationMs: Long = if (kind == FeedbackKind.ERROR) 6000L else 4000L,
+    ) {
+        val colorRes = when (kind) {
+            FeedbackKind.INFO -> R.color.feedback_info
+            FeedbackKind.SUCCESS -> R.color.feedback_success
+            FeedbackKind.ERROR -> R.color.feedback_error
+        }
+        binding.toastDot.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
+        binding.toastText.text = message
+        binding.feedbackToast.visibility = View.VISIBLE
+        feedbackJob?.cancel()
+        feedbackJob = lifecycleScope.launch {
+            delay(durationMs)
+            binding.feedbackToast.visibility = View.GONE
+        }
     }
 
     private fun updateInfo() {

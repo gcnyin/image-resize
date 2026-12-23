@@ -1,13 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetLeft="4dp" android:insetRight="4dp"
-    android:insetTop="6dp" android:insetBottom="6dp">
-    <ripple android:color="?attr/colorControlHighlight">
-        <item>
-            <shape>
-                <solid android:color="@color/action_fill" />
-                <corners android:radius="8dp" />
-            </shape>
-        </item>
-    </ripple>
-</inset>
+<!-- 面板里的常规按钮：圆角描边玻璃芯片；activated=主操作（实心强调色），selected=tonal 选中态。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/button_surface" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/button_stroke_disabled" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item android:state_activated="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/primary" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@android:color/transparent" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item android:state_selected="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/button_tonal" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/primary" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/button_surface" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/button_stroke" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</ripple>
