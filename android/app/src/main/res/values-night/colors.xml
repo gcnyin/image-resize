@@ -1,38 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色模式覆盖：保持原有深色观感，品牌蓝提亮以免控件发灰 -->
-    <color name="primary">#82A0FF</color>
-    <color name="primary_dark">#303F9F</color>
+    <!-- 夜拍（深墨画布）：仅覆盖随主题变化的 token，工作台 sheet_* 保持默认资源。 -->
+    <color name="primary">#D7FF52</color>
+    <color name="primary_dark">#0B0E0F</color>
+    <color name="on_primary">#111500</color>
 
-    <color name="canvas_bg">#141414</color>
-    <color name="panel_bg">#1E1E1E</color>
-    <color name="text_primary">#F2F2F5</color>
-    <color name="text_secondary">#BDBDBD</color>
-    <color name="text_hint">#8A8A8A</color>
-
-    <!-- 操作按钮与比例选项 -->
-    <color name="ratio_option_disabled_stroke">#38383E</color>
-    <color name="on_primary">#101522</color>
-    <color name="button_surface">#303137</color>
-    <color name="button_tonal">#293458</color>
-    <color name="accent_text">#B1C2FF</color>
-    <color name="disabled_text">#85858D</color>
-
-    <!-- 悬浮玻璃面板：深色亚克力卡片 -->
-    <color name="panel_glass_top">#F21D2430</color>
-    <color name="panel_glass_bottom">#ED141A24</color>
-    <color name="panel_stroke_top">#40FFFFFF</color>
-    <color name="panel_stroke_bottom">#0DFFFFFF</color>
-    <color name="chip_fill_top">#1FFFFFFF</color>
-    <color name="chip_fill_bottom">#14FFFFFF</color>
-    <color name="chip_stroke">#29FFFFFF</color>
-    <color name="button_stroke">#33FFFFFF</color>
-    <color name="button_stroke_disabled">#1AFFFFFF</color>
-    <color name="seekbar_track">#3A4150</color>
-    <color name="empty_card_top">#CC1A2230</color>
-    <color name="empty_card_bottom">#99141B26</color>
-    <color name="empty_card_stroke">#33FFFFFF</color>
-    <color name="feedback_success">#6DD58C</color>
-    <color name="feedback_error">#F2B8B5</color>
-    <color name="feedback_info">#82A0FF</color>
+    <color name="canvas_bg">#080B0C</color>
+    <color name="text_primary">#F1F2EA</color>
+    <color name="text_secondary">#9AA49E</color>
+    <color name="text_faint">#7C8882</color>
+    <color name="empty_accent">#D7FF52</color>
+    <color name="empty_halo">#10D7FF52</color>
+    <color name="editor_halo">#11D7FF52</color>
+    <color name="brand_tile_bg">#D7FF52</color>
+    <color name="brand_tile_ink">#111500</color>
+    <color name="save_bg">#171C1D</color>
+    <color name="save_stroke">#1CFFFFFF</color>
+    <color name="mini_photo_border">#111516</color>
+    <color name="ruler_tick">#40F4F5EC</color>
+    <color name="ghost_stroke">#45F1F2EA</color>
 </resources>

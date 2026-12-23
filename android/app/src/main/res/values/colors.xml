@@ -1,54 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        浅色模式（默认配置）调色板。
-        深色模式覆盖值见 values-night/colors.xml，系统切换深浅色时自动生效。
+        取景台 / Framing Studio · 日光（暖纸）调色板，也是默认资源。
+        夜拍（深色）覆盖见 values-night/colors.xml；工作台 sheet_* 两套主题完全一致。
     -->
 
-    <!-- 品牌色：浅色面板上使用饱和蓝，深色模式换成更亮的蓝以保证对比度 -->
-    <color name="primary">#3D5AFE</color>
-    <color name="primary_dark">#303F9F</color>
-    <color name="ic_launcher_background">#3D5AFE</color>
+    <!-- AppCompat 主题色：主操作统一使用青柠信号色 -->
+    <color name="primary">#D7FF52</color>
+    <color name="primary_dark">#0B0E0F</color>
+    <color name="on_primary">#111500</color>
+    <color name="ic_launcher_background">#080B0C</color>
 
-    <!-- 浅色：浅灰画布 + 白色面板，白色照片也能和背景区分开 -->
-    <color name="canvas_bg">#F2F3F7</color>
-    <color name="panel_bg">#FFFFFF</color>
-    <color name="text_primary">#1A1B20</color>
-    <color name="text_secondary">#5A5C66</color>
-    <color name="text_hint">#63656F</color>
+    <!-- 画布与正文（日光） -->
+    <color name="canvas_bg">#F3F0E8</color>
+    <color name="text_primary">#121611</color>
+    <color name="text_secondary">#656C62</color>
+    <color name="text_faint">#636B60</color>
+    <color name="empty_accent">#4F660B</color>
+    <color name="empty_halo">#2EC2CF8A</color>
+    <color name="editor_halo">#13A4B64C</color>
+    <color name="brand_tile_bg">#141914</color>
+    <color name="brand_tile_ink">#D7FF52</color>
+    <color name="save_bg">#141914</color>
+    <color name="save_stroke">#00000000</color>
+    <color name="mini_photo_border">#FFFDF8</color>
+    <color name="ruler_tick">#3D111510</color>
+    <color name="ghost_stroke">#42121611</color>
 
-    <!-- 操作按钮与比例选项 -->
-    <color name="ratio_option_disabled_stroke">#E1E2E8</color>
-    <color name="on_primary">#FFFFFF</color>
+    <!-- 信号色与青柠 CTA（两套主题一致） -->
+    <color name="signal">#D7FF52</color>
+    <color name="on_signal">#111500</color>
+    <color name="pick_plus_bg">#1C0D1200</color>
+    <color name="pick_cta_shadow">#26D7FF52</color>
 
-    <!--
-        剪裁选框覆盖层直接画在用户照片上，不随应用主题变化：
-        压暗色 + 白框 + 深色描边，保证白底图和黑底图上都看得见。
-    -->
-    <color name="crop_dim">#B3000000</color>
-    <color name="crop_frame">#FFFFFFFF</color>
-    <color name="crop_frame_shadow">#59000000</color>
-    <color name="crop_grid">#59FFFFFF</color>
-    <color name="button_surface">#F1F3F8</color>
-    <color name="button_tonal">#E9EDFF</color>
-    <color name="accent_text">#314BCE</color>
-    <color name="disabled_text">#868995</color>
+    <!-- 工作台：夜拍 / 日光的深色控制台完全相同 -->
+    <color name="sheet_top">#171C1D</color>
+    <color name="sheet_bottom">#0B0E0F</color>
+    <color name="sheet_outline">#18FFFFFF</color>
+    <color name="rail_bg">#06090A</color>
+    <color name="sheet_surface">#171C1D</color>
+    <color name="sheet_surface_top">#1B2122</color>
+    <color name="sheet_surface_bottom">#151A1B</color>
+    <color name="sheet_ink">#F1F2EA</color>
+    <color name="sheet_selected_bg">#F1F2EA</color>
+    <color name="sheet_selected_ink">#0C1011</color>
+    <color name="sheet_muted">#8A958F</color>
+    <color name="sheet_faint">#7B8781</color>
+    <color name="sheet_action">#CBD2CC</color>
+    <color name="sheet_handle">#3BF2F3EB</color>
+    <color name="sheet_stroke">#12FFFFFF</color>
+    <color name="sheet_stroke_soft">#0FFFFFFF</color>
+    <color name="sheet_disabled_bg">#1A2021</color>
+    <color name="sheet_disabled_ink">#5F6A65</color>
+    <color name="sheet_card_stroke">#13FFFFFF</color>
+    <color name="sheet_icon_surface">#16D7FF52</color>
+    <color name="sheet_icon_stroke">#21D7FF52</color>
+    <color name="sheet_summary_stroke">#10FFFFFF</color>
+    <color name="preset_group_bg">#070A0B</color>
+    <color name="preset_group_stroke">#0FFFFFFF</color>
+    <color name="seek_track_bg">#242B2C</color>
+    <color name="sheet_ratio_default">#A9B2AC</color>
+    <color name="sheet_mode_default">#8F9A94</color>
+    <color name="meter_signal_glow">#16D7FF52</color>
+    <color name="cropper_dot">#D7FF52</color>
 
-    <!-- 悬浮玻璃面板：对齐桌面版（macOS Liquid Glass / Windows 亚克力）的卡片层次 -->
-    <color name="panel_glass_top">#F7FFFFFF</color>
-    <color name="panel_glass_bottom">#F0F3F7FC</color>
-    <color name="panel_stroke_top">#FFFFFFFF</color>
-    <color name="panel_stroke_bottom">#66FFFFFF</color>
-    <color name="chip_fill_top">#F7F9FD</color>
-    <color name="chip_fill_bottom">#EFF3F9</color>
-    <color name="chip_stroke">#E1E7F0</color>
-    <color name="button_stroke">#E0E6EF</color>
-    <color name="button_stroke_disabled">#E8EBF1</color>
-    <color name="seekbar_track">#DCE2EC</color>
-    <color name="empty_card_top">#E6FFFFFF</color>
-    <color name="empty_card_bottom">#A6FFFFFF</color>
-    <color name="empty_card_stroke">#F2FFFFFF</color>
-    <color name="feedback_success">#1E8E3E</color>
-    <color name="feedback_error">#C62828</color>
-    <color name="feedback_info">#3D5AFE</color>
+    <!-- 顶栏与保存胶囊 -->
+    <color name="save_ink">#F3F4EC</color>
+    <color name="save_stroke_night">#1CFFFFFF</color>
+
+    <!-- 反馈胶囊 -->
+    <color name="toast_bg">#F0151B1C</color>
+    <color name="toast_stroke">#21FFFFFF</color>
+    <color name="toast_ink">#F2F3EB</color>
+    <color name="toast_action">#D7FF52</color>
+    <color name="feedback_success_bg">#D7FF52</color>
+    <color name="feedback_success_ink">#111500</color>
+    <color name="feedback_error_bg">#F2B8B5</color>
+    <color name="feedback_error_ink">#2C0B0B</color>
+    <color name="feedback_info_bg">#E7ECE8</color>
+    <color name="feedback_info_ink">#0C1011</color>
+
+    <!-- 剪裁选框直接叠在用户照片上，固定色，不随主题变化 -->
+    <color name="crop_dim">#96040708</color>
+    <color name="crop_border">#D1FFFFFF</color>
+    <color name="crop_grid">#3BFFFFFF</color>
+    <color name="crop_handle">#FFFFFFFF</color>
+    <color name="crop_handle_shadow">#99040708</color>
+
+    <!-- 空态取景示例的固定标签 -->
+    <color name="hero_badge_bg">#ED0C1011</color>
+    <color name="hero_badge_stroke">#29FFFFFF</color>
+    <color name="hero_badge_text">#F3F4EC</color>
+    <color name="hero_badge_icon">#D7FF52</color>
+    <color name="photo_surface">#101415</color>
 </resources>

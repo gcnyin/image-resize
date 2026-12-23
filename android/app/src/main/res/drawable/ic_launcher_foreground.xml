@@ -4,20 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 外框：白色圆角矩形 -->
+    <!-- 取景台简化标志：夜墨底上的青柠四角 -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,34 L70,34 Q74,34 74,38 L74,70 Q74,74 70,74 L38,74 Q34,74 34,70 L34,38 Q34,34 38,34 Z" />
-    <!-- 内部：品牌色填充 -->
+        android:fillColor="#171C1D"
+        android:pathData="M30,20H78A10,10 0 0 1 88,30V78A10,10 0 0 1 78,88H30A10,10 0 0 1 20,78V30A10,10 0 0 1 30,20Z" />
     <path
-        android:fillColor="#3D5AFE"
-        android:pathData="M40,38 L68,38 Q70,38 70,40 L70,68 Q70,70 68,70 L40,70 Q38,70 38,68 L38,40 Q38,38 40,38 Z" />
-    <!-- 山峰 -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M40,66 L49,52 L56,60 L61,54 L68,66 Z" />
-    <!-- 太阳 -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M47,45 m-4,0 a4,4 0 1,1 8,0 a4,4 0 1,1 -8,0" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M37,50V37H50 M58,37H71V50 M71,58V71H58 M50,71H37V58"
+        android:strokeColor="#D7FF52"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

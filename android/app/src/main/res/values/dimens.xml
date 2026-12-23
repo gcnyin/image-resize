@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 悬浮面板圆角；MainActivity 里给面板阴影设置同值 outline。 -->
-    <dimen name="panel_corner_radius">24dp</dimen>
-    <!-- 宽屏时面板最大总宽（内容 720dp + 两侧 12dp 留白），对应桌面版 MaxWidth=720。 -->
+    <!-- 工作台与响应式 -->
+    <dimen name="panel_corner_radius">30dp</dimen>
     <dimen name="panel_max_width">744dp</dimen>
-    <!-- 横屏窄高时改为右侧工具栏，宽度约等于桌面版底部面板的 460dp 空态宽度。 -->
     <dimen name="panel_side_width">330dp</dimen>
-    <dimen name="panel_margin_horizontal">12dp</dimen>
-    <dimen name="panel_margin_bottom">12dp</dimen>
     <dimen name="panel_side_margin">8dp</dimen>
+    <dimen name="sheet_bottom_padding">16dp</dimen>
+    <!-- 三种工具共用同一最小高度，缩放滑杆保留 48dp 触控带也不推动 CTA 基线。 -->
+    <dimen name="sheet_content_min_height">148dp</dimen>
 
-    <!-- 空态玻璃卡片：竖屏用舒适尺寸，横屏空间紧时由 values-land 收紧。 -->
-    <dimen name="empty_card_min_width">240dp</dimen>
-    <dimen name="empty_card_padding">20dp</dimen>
-    <dimen name="empty_icon_size">52dp</dimen>
-    <dimen name="empty_icon_glyph">26dp</dimen>
-    <dimen name="empty_title_size">16sp</dimen>
-    <dimen name="empty_title_margin_top">12dp</dimen>
-    <dimen name="empty_formats_margin_top">8dp</dimen>
+    <!-- 照片画布（真实照片始终直角，无圆角半径资源；空态示例图见 photo_hero_corner_radius） -->
+    <dimen name="photo_hero_corner_radius">24dp</dimen>
+    <dimen name="photo_max_width">316dp</dimen>
+    <dimen name="photo_max_height">384dp</dimen>
+    <dimen name="photo_horizontal_padding">22dp</dimen>
+    <dimen name="photo_vertical_padding">12dp</dimen>
+
+    <!-- 空态 -->
+    <dimen name="empty_horizontal_padding">22dp</dimen>
+    <dimen name="empty_bottom_padding">20dp</dimen>
+    <dimen name="empty_hero_height">340dp</dimen>
 </resources>

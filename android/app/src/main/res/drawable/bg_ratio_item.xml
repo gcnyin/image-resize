@@ -1,33 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 比例选项：圆角玻璃芯片；选中用 tonal 强调色底（对齐 Windows ToggleButton 胶囊）。 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorControlHighlight">
     <item>
         <selector>
             <item android:state_enabled="false">
                 <shape android:shape="rectangle">
-                    <solid android:color="@color/button_surface" />
-                    <stroke
-                        android:width="1dp"
-                        android:color="@color/ratio_option_disabled_stroke" />
+                    <solid android:color="#00000000" />
                     <corners android:radius="12dp" />
                 </shape>
             </item>
             <item android:state_selected="true">
                 <shape android:shape="rectangle">
-                    <solid android:color="@color/button_tonal" />
-                    <stroke
-                        android:width="1dp"
-                        android:color="@color/primary" />
+                    <solid android:color="@color/sheet_selected_bg" />
                     <corners android:radius="12dp" />
                 </shape>
             </item>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="@color/button_surface" />
-                    <stroke
-                        android:width="1dp"
-                        android:color="@color/button_stroke" />
+                    <solid android:color="#00000000" />
                     <corners android:radius="12dp" />
                 </shape>
             </item>

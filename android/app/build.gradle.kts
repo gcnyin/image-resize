@@ -5,7 +5,7 @@ plugins {
     id("com.android.application")
 }
 
-// release 签名信息从根目录 keystore.properties 读取；文件不存在时 release 不签名。
+// release 签名：根目录有 keystore.properties 时用正式密钥；不存在时默认用 debug 证书签名（本项目为个人分发，可直接安装，不再产出未签名包）。
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) load(FileInputStream(keystorePropsFile))
@@ -40,6 +40,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                // 默认以 debug 证书签名 release，与 debug 版同签名、可覆盖安装
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }

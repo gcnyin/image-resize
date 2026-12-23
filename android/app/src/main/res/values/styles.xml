@@ -1,51 +1,153 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="EditorButton" parent="Widget.AppCompat.Button">
-        <item name="android:background">@drawable/bg_action</item>
-        <item name="android:backgroundTint">@null</item>
-        <item name="backgroundTint">@null</item>
-        <item name="android:stateListAnimator">@null</item>
-        <item name="android:elevation">0dp</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">8dp</item>
-        <item name="android:paddingEnd">8dp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">@color/action_text</item>
-        <item name="android:textAllCaps">false</item>
+    <!-- ============ 文字样式 ============ -->
+
+    <style name="TextAppearance.ImageTool.EmptyKicker" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:fontFamily">@font/geist_mono_medium</item>
+        <item name="android:textSize">9sp</item>
+        <item name="android:textColor">@color/empty_accent</item>
+        <item name="android:letterSpacing">0.15</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 
-    <style name="EditorButton.Apply">
-        <item name="android:background">@drawable/bg_apply</item>
-        <item name="android:textColor">@color/apply_text</item>
+    <style name="TextAppearance.ImageTool.EmptySubtitle" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:lineSpacingMultiplier">1.35</item>
     </style>
 
-    <style name="EditorButton.Ratio">
-        <item name="android:background">@drawable/bg_ratio_option</item>
-        <item name="android:textColor">@color/ratio_option_text</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">2dp</item>
-        <item name="android:paddingEnd">2dp</item>
-        <item name="android:textSize">13sp</item>
+    <style name="TextAppearance.ImageTool.SectionLabel" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/sheet_muted</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 
-    <!-- 面板头部的小按钮（选择图片 / 保存）：内容宽度、13sp，给模式分段留出空间。 -->
-    <style name="EditorButton.Compact">
-        <item name="android:paddingStart">10dp</item>
-        <item name="android:paddingEnd">10dp</item>
-        <item name="android:textSize">13sp</item>
-    </style>
-
-    <!-- 剪裁 / 缩放 / 旋转 三段式切换：隐藏 RadioButton 圆点，改成平铺的圆角分段按钮。 -->
-    <style name="ModeButton" parent="Widget.AppCompat.CompoundButton.RadioButton">
-        <item name="android:background">@drawable/bg_mode_option</item>
-        <item name="android:button">@null</item>
-        <item name="android:gravity">center</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:paddingStart">8dp</item>
-        <item name="android:paddingEnd">8dp</item>
-        <item name="android:stateListAnimator">@null</item>
-        <item name="android:textColor">@color/mode_text</item>
+    <style name="TextAppearance.ImageTool.MetricValue" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:fontFamily">@font/geist_semibold</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/sheet_ink</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="TextAppearance.ImageTool.MetricOrigin" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:fontFamily">@font/geist_mono_medium</item>
+        <item name="android:textSize">9sp</item>
+        <item name="android:textColor">@color/sheet_muted</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TextAppearance.ImageTool.Hint" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textColor">@color/sheet_muted</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- ============ 工作台控件 ============ -->
+
+    <style name="Widget.ImageTool.ModeButton" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:background">@drawable/bg_tool_tab</item>
+        <item name="android:button">@null</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:drawableTint">@color/mode_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/mode_content</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Widget.ImageTool.RatioButton" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/bg_ratio_item</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/ratio_item_content</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Widget.ImageTool.PrimaryCta" parent="">
+        <item name="android:background">@drawable/bg_primary_cta</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Widget.ImageTool.PresetButton" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/bg_preset_button</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">49dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/preset_text</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="Widget.ImageTool.TextAction" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:drawableStart">@drawable/ic_refresh_cw</item>
+        <item name="android:drawableTint">@color/sheet_action</item>
+        <item name="android:drawablePadding">4dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/sheet_action</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <!-- 可点击容器样式（LinearLayout） -->
+    <style name="Widget.ImageTool.PickCta" parent="">
+        <item name="android:background">@drawable/bg_pick_cta</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">16dp</item>
+    </style>
+
+    <style name="Widget.ImageTool.RotateCard" parent="">
+        <item name="android:background">@drawable/bg_rotate_card</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">92dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
     </style>
 </resources>

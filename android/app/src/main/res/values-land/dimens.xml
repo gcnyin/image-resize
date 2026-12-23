@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 横屏高度有限：收紧空态卡片，避免把画布和底部面板挤出屏幕。 -->
-    <dimen name="empty_card_padding">12dp</dimen>
-    <dimen name="empty_icon_size">36dp</dimen>
-    <dimen name="empty_icon_glyph">18dp</dimen>
-    <dimen name="empty_title_size">14sp</dimen>
-    <dimen name="empty_title_margin_top">8dp</dimen>
-    <dimen name="empty_formats_margin_top">4dp</dimen>
+    <!-- 横屏空态可滚动；底部留白与画布边距沿用竖屏 token。 -->
 </resources>

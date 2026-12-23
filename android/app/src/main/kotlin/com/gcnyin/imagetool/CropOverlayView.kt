@@ -3,6 +3,7 @@ package com.gcnyin.imagetool
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.util.AttributeSet
@@ -47,7 +48,8 @@ class CropOverlayView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val minSizePx = density * 48f
-    private val cornerLenPx = density * 22f
+    private val cornerLenPx = density * 20f
+    private val cornerPath = Path()
 
     // 覆盖层画在照片上而不是应用背景上，因此这组颜色不随深浅色主题变化，
     // 但统一走资源，便于以后调整。
@@ -56,33 +58,29 @@ class CropOverlayView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
 
-    /** 白框下面垫一层深色描边，白底照片上也能看清选框。 */
-    private val frameShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.crop_frame_shadow)
-        style = Paint.Style.STROKE
-        strokeWidth = density * 4f
-    }
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.crop_frame)
+        color = ContextCompat.getColor(context, R.color.crop_border)
         style = Paint.Style.STROKE
-        strokeWidth = density * 1.5f
+        strokeWidth = density
     }
     private val cornerShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.crop_frame_shadow)
+        color = ContextCompat.getColor(context, R.color.crop_handle_shadow)
         style = Paint.Style.STROKE
-        strokeWidth = density * 6f
-        strokeCap = Paint.Cap.ROUND
+        strokeWidth = density * 4.2f
+        strokeCap = Paint.Cap.SQUARE
+        strokeJoin = Paint.Join.MITER
     }
     private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ContextCompat.getColor(context, R.color.crop_frame)
+        color = ContextCompat.getColor(context, R.color.crop_handle)
         style = Paint.Style.STROKE
-        strokeWidth = density * 3f
-        strokeCap = Paint.Cap.ROUND
+        strokeWidth = density * 2.5f
+        strokeCap = Paint.Cap.SQUARE
+        strokeJoin = Paint.Join.MITER
     }
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.crop_grid)
         style = Paint.Style.STROKE
-        strokeWidth = density * 0.75f
+        strokeWidth = density
     }
 
     /** 选框变化回调（归一化坐标）。 */
@@ -148,6 +146,9 @@ class CropOverlayView @JvmOverloads constructor(
     /** 当前选框（归一化坐标）副本。 */
     fun cropRectNorm(): RectF = RectF(cropNorm)
 
+    /** 仅供布局回归测试读取：当前映射到覆盖层本地的图片显示矩形。 */
+    internal fun imageDisplayRectForTest(): RectF = RectF(imageRect)
+
     private fun cropRect(): CropRect = CropRect(cropNorm.left, cropNorm.top, cropNorm.right, cropNorm.bottom)
 
     private fun setCropNorm(rect: CropRect) {
@@ -175,8 +176,7 @@ class CropOverlayView @JvmOverloads constructor(
         canvas.drawLine(c.left + c.width() * 2f / 3f, c.top, c.left + c.width() * 2f / 3f, c.bottom, gridPaint)
         canvas.drawLine(c.left, c.top + c.height() / 3f, c.right, c.top + c.height() / 3f, gridPaint)
         canvas.drawLine(c.left, c.top + c.height() * 2f / 3f, c.right, c.top + c.height() * 2f / 3f, gridPaint)
-        // 边框与四角手柄（先深色描边，再叠白线）
-        canvas.drawRect(c, frameShadowPaint)
+        // 1dp 细框与四角 L 形直角手柄（方头 + 斜接，无圆头）。
         canvas.drawRect(c, framePaint)
         drawCorner(canvas, c, left = true, top = true)
         drawCorner(canvas, c, left = false, top = true)
@@ -200,8 +200,12 @@ class CropOverlayView @JvmOverloads constructor(
         val y = if (top) c.top else c.bottom
         val dx = if (left) cornerLenPx else -cornerLenPx
         val dy = if (top) cornerLenPx else -cornerLenPx
-        canvas.drawLine(x, y, x + dx, y, paint)
-        canvas.drawLine(x, y, x, y + dy, paint)
+        // 单个 L 必须连成一条 Path，Join.MITER 才会在拐角处生效。
+        cornerPath.reset()
+        cornerPath.moveTo(x + dx, y)
+        cornerPath.lineTo(x, y)
+        cornerPath.lineTo(x, y + dy)
+        canvas.drawPath(cornerPath, paint)
     }
 
     private fun pixelRect(): RectF = RectF(
@@ -220,7 +224,7 @@ class CropOverlayView @JvmOverloads constructor(
     private fun minNormY(): Float = (minSizePx / imageRect.height()).coerceIn(0f, 1f)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (imageRect.isEmpty) return false
+        if (!isEnabled || imageRect.isEmpty) return false
         parent?.requestDisallowInterceptTouchEvent(true)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -355,7 +359,8 @@ class CropOverlayView @JvmOverloads constructor(
     }
 
     private fun hitCorner(x: Float, y: Float, c: RectF): DragMode? {
-        val radius = maxOf(touchSlop * 2f, density * 18f)
+        // 48dp 直径热区，大于 20dp 的可见 L 把手。
+        val radius = maxOf(touchSlop * 2f, density * 24f)
         fun near(px: Float, py: Float): Boolean =
             (x - px) * (x - px) + (y - py) * (y - py) <= radius * radius
         return when {

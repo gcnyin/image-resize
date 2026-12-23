@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色：系统栏用浅色图标 -->
+    <!-- 夜拍：状态栏浅色图标；导航栏仍保持浅色（工作台始终为深色）。 -->
     <style name="Theme.ImageTool" parent="Base.Theme.ImageTool">
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

@@ -3,7 +3,7 @@ package com.gcnyin.imagetool
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.GradientDrawable
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
@@ -23,9 +23,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * 深浅色适配的回归测试：
- * 同一套布局在 notnight / night 两种资源限定下必须解析出不同的配色，
- * 且正文、次要文字、提示文字相对各自背景的对比度不低于 WCAG AA（4.5:1）。
+ * 深浅主题语义色回归：纸面（日光）与夜拍的画布 token 必须不同；
+ * 正文、次级 / 提示文字、工作台与 CTA 相对各自背景的对比度满足 WCAG AA。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -52,90 +51,161 @@ class ThemeColorsTest {
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
+    private fun assertSheetTokensReadable(ctx: Context) {
+        val sheetTop = color(ctx, R.color.sheet_top)
+        val sheetBottom = color(ctx, R.color.sheet_bottom)
+        val ink = color(ctx, R.color.sheet_ink)
+        assertTrue("工作台主文字对比度不足", contrast(ink, sheetTop) >= 7.0)
+        assertTrue("工作台主文字对比度不足", contrast(ink, sheetBottom) >= 7.0)
+        assertTrue(
+            "工作台次级文字对比度不足",
+            contrast(color(ctx, R.color.sheet_muted), sheetTop) >= 4.5,
+        )
+        assertTrue(
+            "工作台次级文字对比度不足",
+            contrast(color(ctx, R.color.sheet_muted), sheetBottom) >= 4.5,
+        )
+        assertTrue(
+            "工作台辅助文字对比度不足",
+            contrast(color(ctx, R.color.sheet_faint), sheetTop) >= 4.5,
+        )
+        assertTrue(
+            "工作台辅助文字对比度不足",
+            contrast(color(ctx, R.color.sheet_faint), sheetBottom) >= 4.5,
+        )
+        assertTrue(
+            "选中比例文字对比度不足",
+            contrast(color(ctx, R.color.sheet_selected_ink), color(ctx, R.color.sheet_selected_bg)) >= 7.0,
+        )
+        assertTrue(
+            "青柠 CTA 文字对比度不足",
+            contrast(color(ctx, R.color.on_signal), color(ctx, R.color.signal)) >= 4.5,
+        )
+    }
+
+    private fun assertSheetTokensIdenticalBetweenThemes(ctx: Context) {
+        assertEquals(Color.parseColor("#171C1D"), color(ctx, R.color.sheet_top))
+        assertEquals(Color.parseColor("#0B0E0F"), color(ctx, R.color.sheet_bottom))
+        assertEquals(Color.parseColor("#06090A"), color(ctx, R.color.rail_bg))
+        assertEquals(Color.parseColor("#F1F2EA"), color(ctx, R.color.sheet_ink))
+        assertEquals(Color.parseColor("#F1F2EA"), color(ctx, R.color.sheet_selected_bg))
+        assertEquals(Color.parseColor("#0C1011"), color(ctx, R.color.sheet_selected_ink))
+        assertEquals(Color.parseColor("#D7FF52"), color(ctx, R.color.signal))
+        assertEquals(Color.parseColor("#111500"), color(ctx, R.color.on_signal))
+    }
+
     @Test
     @Config(qualifiers = "+notnight")
-    fun lightPalette_isLightAndReadable() {
+    fun lightPalette_isPaperAndReadable() {
         val ctx = app()
-        assertTrue(contrast(color(ctx, R.color.on_primary), color(ctx, R.color.primary)) >= 4.5)
-        val panel = color(ctx, R.color.panel_bg)
         val canvas = color(ctx, R.color.canvas_bg)
-
-        assertTrue("浅色模式面板应为亮色", luminance(panel) > 0.8)
-        assertTrue("浅色模式画布应为亮色", luminance(canvas) > 0.7)
-        assertTrue("正文对比度不足", contrast(color(ctx, R.color.text_primary), panel) >= 7.0)
-        assertTrue("次要文字对比度不足", contrast(color(ctx, R.color.text_secondary), panel) >= 4.5)
-        assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), canvas) >= 4.5)
+        assertTrue("日光画布应为暖亮纸色", luminance(canvas) > 0.7)
+        assertTrue("日光正文对比度不足", contrast(color(ctx, R.color.text_primary), canvas) >= 7.0)
+        assertTrue("日光次级文字对比度不足", contrast(color(ctx, R.color.text_secondary), canvas) >= 4.5)
+        assertTrue("日光提示文字对比度不足", contrast(color(ctx, R.color.text_faint), canvas) >= 4.5)
         assertTrue(
-            "比例按钮选中文字对比度不足",
-            contrast(color(ctx, R.color.accent_text), color(ctx, R.color.button_tonal)) >= 4.5,
+            "日光强调文字对比度不足",
+            contrast(color(ctx, R.color.empty_accent), canvas) >= 4.5,
         )
+        assertTrue(
+            "日光品牌块对比度不足",
+            contrast(color(ctx, R.color.brand_tile_ink), color(ctx, R.color.brand_tile_bg)) >= 4.5,
+        )
+        assertTrue(
+            "保存胶囊文字对比度不足",
+            contrast(color(ctx, R.color.save_ink), color(ctx, R.color.save_bg)) >= 4.5,
+        )
+        assertSheetTokensReadable(ctx)
+        assertSheetTokensIdenticalBetweenThemes(ctx)
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun darkPalette_isDarkAndReadable() {
+    fun darkPalette_isInkAndReadable() {
         val ctx = app()
-        assertTrue(contrast(color(ctx, R.color.on_primary), color(ctx, R.color.primary)) >= 4.5)
-        val panel = color(ctx, R.color.panel_bg)
         val canvas = color(ctx, R.color.canvas_bg)
-
-        assertTrue("深色模式面板应为暗色", luminance(panel) < 0.05)
-        assertTrue("深色模式画布应为暗色", luminance(canvas) < 0.05)
-        assertTrue("正文对比度不足", contrast(color(ctx, R.color.text_primary), panel) >= 7.0)
-        assertTrue("次要文字对比度不足", contrast(color(ctx, R.color.text_secondary), panel) >= 4.5)
-        assertTrue("提示文字对比度不足", contrast(color(ctx, R.color.text_hint), panel) >= 4.5)
+        assertTrue("夜拍画布应为深墨色", luminance(canvas) < 0.05)
+        assertTrue("夜拍正文对比度不足", contrast(color(ctx, R.color.text_primary), canvas) >= 7.0)
+        assertTrue("夜拍次级文字对比度不足", contrast(color(ctx, R.color.text_secondary), canvas) >= 4.5)
+        assertTrue("夜拍提示文字对比度不足", contrast(color(ctx, R.color.text_faint), canvas) >= 4.5)
         assertTrue(
-            "比例按钮选中文字对比度不足",
-            contrast(color(ctx, R.color.accent_text), color(ctx, R.color.button_tonal)) >= 4.5,
+            "夜拍强调文字对比度不足",
+            contrast(color(ctx, R.color.empty_accent), canvas) >= 4.5,
         )
+        assertTrue(
+            "夜拍品牌块对比度不足",
+            contrast(color(ctx, R.color.brand_tile_ink), color(ctx, R.color.brand_tile_bg)) >= 4.5,
+        )
+        assertTrue(
+            "保存胶囊文字对比度不足",
+            contrast(color(ctx, R.color.save_ink), color(ctx, R.color.save_bg)) >= 4.5,
+        )
+        assertSheetTokensReadable(ctx)
+        assertSheetTokensIdenticalBetweenThemes(ctx)
     }
 
     @Test
     @Config(qualifiers = "+notnight")
-    fun layout_usesLightPalette() {
+    fun lightLayout_usesPaperPalette() {
         val ctx = ContextThemeWrapper(app(), R.style.Theme_ImageTool)
         val root = LayoutInflater.from(ctx).inflate(R.layout.activity_main, null)
 
         assertEquals(color(ctx, R.color.canvas_bg), (root.background as ColorDrawable).color)
-        val panel = root.findViewById<View>(R.id.panel)
-        assertTrue("浅色面板应使用玻璃 layer-list 背景", panel.background is LayerDrawable)
-        assertTrue("悬浮面板应带阴影", panel.elevation > 0f)
         assertEquals(
-            color(ctx, R.color.accent_text),
-            root.findViewById<TextView>(R.id.tvPercent).currentTextColor,
+            color(ctx, R.color.text_primary),
+            root.findViewById<TextView>(R.id.tvEmptyTitle).currentTextColor,
+        )
+        assertEquals(
+            color(ctx, R.color.empty_accent),
+            root.findViewById<TextView>(R.id.tvEmptyKicker).currentTextColor,
         )
         assertEquals(
             color(ctx, R.color.text_secondary),
-            root.findViewById<TextView>(R.id.tvInfo).currentTextColor,
+            root.findViewById<TextView>(R.id.tvEmptySubtitle).currentTextColor,
         )
+        val panel = root.findViewById<View>(R.id.panel)
+        assertTrue("工作台应使用渐变形状背景", panel.background is GradientDrawable)
         assertTrue("浅色模式状态栏应使用深色图标", lightStatusBarIcons(ctx))
+        assertFalse("导航栏始终压在深色工作台上，应使用浅色图标", lightNavigationBarIcons(ctx))
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun layout_usesDarkPalette() {
+    fun darkLayout_usesInkPalette() {
         val ctx = ContextThemeWrapper(app(), R.style.Theme_ImageTool)
         val root = LayoutInflater.from(ctx).inflate(R.layout.activity_main, null)
 
         assertEquals(color(ctx, R.color.canvas_bg), (root.background as ColorDrawable).color)
-        val panel = root.findViewById<View>(R.id.panel)
-        assertTrue("深色面板应使用玻璃 layer-list 背景", panel.background is LayerDrawable)
-        assertTrue("悬浮面板应带阴影", panel.elevation > 0f)
         assertEquals(
-            color(ctx, R.color.accent_text),
-            root.findViewById<TextView>(R.id.tvPercent).currentTextColor,
+            color(ctx, R.color.text_primary),
+            root.findViewById<TextView>(R.id.tvEmptyTitle).currentTextColor,
+        )
+        assertEquals(
+            color(ctx, R.color.empty_accent),
+            root.findViewById<TextView>(R.id.tvEmptyKicker).currentTextColor,
         )
         assertEquals(
             color(ctx, R.color.text_secondary),
-            root.findViewById<TextView>(R.id.tvInfo).currentTextColor,
+            root.findViewById<TextView>(R.id.tvEmptySubtitle).currentTextColor,
         )
-        assertFalse("深色模式状态栏应使用浅色图标", lightStatusBarIcons(ctx))
+        val panel = root.findViewById<View>(R.id.panel)
+        assertTrue("工作台应使用渐变形状背景", panel.background is GradientDrawable)
+        assertFalse("夜拍状态栏应使用浅色图标", lightStatusBarIcons(ctx))
+        assertFalse("导航栏始终应使用浅色图标", lightNavigationBarIcons(ctx))
     }
 
-    private fun lightStatusBarIcons(context: Context): Boolean {
-        val values = context.theme.obtainStyledAttributes(
-            intArrayOf(android.R.attr.windowLightStatusBar),
-        )
+    private fun lightStatusBarIcons(context: Context): Boolean = themeBoolean(
+        context,
+        android.R.attr.windowLightStatusBar,
+    )
+
+    private fun lightNavigationBarIcons(context: Context): Boolean = themeBoolean(
+        context,
+        android.R.attr.windowLightNavigationBar,
+    )
+
+    private fun themeBoolean(context: Context, attr: Int): Boolean {
+        val values = context.theme.obtainStyledAttributes(intArrayOf(attr))
         return try {
             values.getBoolean(0, false)
         } finally {

@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        浅色与深色共用的主题定义；只有“状态栏/导航栏图标明暗”等模式相关属性
-        放在 values-night/themes.xml 里覆盖，避免两份主题定义漂移。
+        浅色 / 深色共用主题；只把与主题相关的系统栏图标外观分别放在 values 与 values-night。
+        画布状态栏图标随主题（纸面深图标 / 夜拍浅图标），导航栏永远压在深色工作台上，固定浅图标。
     -->
     <style name="Base.Theme.ImageTool" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/primary</item>
+        <item name="colorPrimary">@color/signal</item>
+        <item name="colorPrimaryDark">@color/sheet_bottom</item>
+        <item name="colorAccent">@color/signal</item>
         <item name="android:windowBackground">@color/canvas_bg</item>
-        <item name="android:statusBarColor">@color/canvas_bg</item>
-        <item name="android:navigationBarColor">@color/canvas_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
-    <!-- 浅色：系统栏用深色图标 -->
+    <!-- 日光：画布亮、状态栏深色图标；代码里也会按当前 uiMode 同步设置。 -->
     <style name="Theme.ImageTool" parent="Base.Theme.ImageTool">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>
