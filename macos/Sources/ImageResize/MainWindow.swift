@@ -65,7 +65,7 @@ struct MainWindowView: View {
                         .frame(width: fit.width, height: fit.height)
                         .id(cg)
                 } else {
-                    Text(LiquidGlass.isAvailable ? "请选择或拖入一张图片" : "请选择一张图片开始")
+                    Text("请选择或拖入一张图片")
                         .foregroundStyle(.secondary)
                 }
                 if current != nil && mode == .crop && !busy {
@@ -93,43 +93,27 @@ struct MainWindowView: View {
 
     // ---------------------------------------------------------------- 底部面板
 
-    @ViewBuilder
     private var bottomPanel: some View {
-        if LiquidGlass.isAvailable {
-            panelContents
-                .padding(16)
-                .liquidGlassSurface(cornerRadius: 24)
-                .frame(maxWidth: current == nil ? 460 : Self.panelMaxWidth + 32)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
-        } else {
-            panelContents
-                .frame(maxWidth: Self.panelMaxWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
-                .overlay(alignment: .top) { Divider() }
-        }
+        panelContents
+            .padding(16)
+            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            .frame(maxWidth: current == nil ? 460 : Self.panelMaxWidth + 32)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
     }
 
     private var panelContents: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if LiquidGlass.isAvailable {
-                HStack(spacing: 8) {
-                    modeControls.frame(width: 232)
-                    Spacer(minLength: 12)
-                    fileControls
-                }
-                if current != nil {
-                    Divider()
-                    editControls
-                    imageInfo
-                }
-            } else {
-                imageInfo
-                modeControls
-                editControls
+            HStack(spacing: 8) {
+                modeControls.frame(width: 232)
+                Spacer(minLength: 12)
                 fileControls
+            }
+            if current != nil {
+                Divider()
+                editControls
+                imageInfo
             }
         }
     }
@@ -155,71 +139,51 @@ struct MainWindowView: View {
 
     private var fileControls: some View {
         HStack(spacing: 8) {
-            panelButton("选择图片", prominent: LiquidGlass.isAvailable && current == nil, action: openPanel)
+            panelButton("选择图片", prominent: current == nil, action: openPanel)
                 .disabled(busy)
-            panelButton("保存", prominent: !LiquidGlass.isAvailable || current != nil, action: saveAsync)
+            panelButton("保存", prominent: current != nil, action: saveAsync)
                 .disabled(current == nil || busy)
         }
     }
 
-    @ViewBuilder
     private var modeControls: some View {
-        if LiquidGlass.isAvailable {
-            Picker("编辑模式", selection: $mode) {
-                ForEach(EditMode.allCases) { item in
-                    Text(item.title).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.large)
-            .disabled(busy)
-        } else {
-            HStack(spacing: 8) {
-                ForEach(EditMode.allCases) { item in
-                    Button(item.title) { mode = item }
-                        .buttonStyle(ModeCellStyle(selected: mode == item))
-                        .disabled(busy)
-                }
+        Picker("编辑模式", selection: $mode) {
+            ForEach(EditMode.allCases) { item in
+                Text(item.title).tag(item)
             }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.large)
+        .disabled(busy)
     }
 
     @ViewBuilder
     private func panelButton(
         _ title: String,
         prominent: Bool = false,
-        stretch: Bool = true,
         action: @escaping () -> Void
     ) -> some View {
-        if LiquidGlass.isAvailable {
-            let button = Button(action: action) {
-                Text(title).fixedSize()
-            }
-            .controlSize(.large)
-            if prominent {
-                button.buttonStyle(.borderedProminent)
-            } else {
-                button.buttonStyle(.bordered)
-            }
+        let button = Button(action: action) {
+            Text(title).fixedSize()
+        }
+        .controlSize(.large)
+        if prominent {
+            button.buttonStyle(.glassProminent)
         } else {
-            Button(title, action: action)
-                .buttonStyle(PanelButtonStyle(prominent: prominent, stretch: stretch))
+            button.buttonStyle(.glass)
         }
     }
 
     private var cropControls: some View {
-        let layout = LiquidGlass.isAvailable
-            ? AnyLayout(HStackLayout(spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-        return layout {
+        AnyLayout(HStackLayout(spacing: 12)) {
             HStack(spacing: 5) {
                 Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
                 cropRatioControls
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                panelButton("全图", stretch: false) {
+                panelButton("全图") {
                     cropRatio = .free
                     resetCropSelection()
                 }
@@ -230,38 +194,19 @@ struct MainWindowView: View {
         }
     }
 
-    @ViewBuilder
     private var cropRatioControls: some View {
-        if LiquidGlass.isAvailable {
-            Picker("剪裁比例", selection: Binding(get: { cropRatio }, set: selectCropRatio)) {
-                ForEach(CropAspectRatio.allCases) { ratio in
-                    Text(ratio.title).tag(ratio)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .disabled(current == nil || busy)
-        } else {
+        Picker("剪裁比例", selection: Binding(get: { cropRatio }, set: selectCropRatio)) {
             ForEach(CropAspectRatio.allCases) { ratio in
-                Button(ratio.title) { selectCropRatio(ratio) }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 6)
-                    .frame(height: 24)
-                    .background(
-                        cropRatio == ratio ? Color.accentColor.opacity(0.18) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 5)
-                    )
-                    .disabled(current == nil || busy)
+                Text(ratio.title).tag(ratio)
             }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(current == nil || busy)
     }
 
     private var resizeControls: some View {
-        let layout = LiquidGlass.isAvailable
-            ? AnyLayout(HStackLayout(spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-        return layout {
+        AnyLayout(HStackLayout(spacing: 12)) {
             HStack(spacing: 8) {
                 Text("比例").font(.system(size: 12)).foregroundStyle(.secondary)
                 Slider(value: $percent, in: 10...100) { Text("缩放比例") }
@@ -304,18 +249,7 @@ struct MainWindowView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
 
-            Group {
-                if LiquidGlass.isAvailable {
-                    label.liquidGlassSurface(cornerRadius: 16)
-                } else {
-                    label.background(.thinMaterial, in: RoundedRectangle(cornerRadius: 6))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(fb.severity.color.opacity(0.35), lineWidth: 1)
-                        )
-                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                }
-            }
+            label.glassEffect(.regular, in: .rect(cornerRadius: 16))
             .transition(.opacity)
         }
     }
@@ -519,88 +453,3 @@ extension MainWindowView.Severity {
     }
 }
 
-// MARK: - 底部面板控件样式
-
-/// 底部面板里的块状按钮：拉伸版占满同行可用宽度，非拉伸版按内容宽度。
-/// 观感对齐 Windows 版底部整行按钮（圆角矩形 + 细描边，主操作使用强调色）。
-private struct PanelButtonStyle: ButtonStyle {
-    var prominent = false
-    var stretch = true
-
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13))
-            .lineLimit(1)
-            .foregroundStyle(foregroundColor)
-            .padding(.horizontal, stretch ? 0 : 14)
-            .frame(maxWidth: stretch ? .infinity : nil, minHeight: 30)
-            .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(backgroundColor(pressed: configuration.isPressed))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7)
-                    .strokeBorder(borderColor, lineWidth: 1)
-            )
-    }
-
-    private func backgroundColor(pressed: Bool) -> Color {
-        guard isEnabled else { return Color.primary.opacity(0.04) }
-        if prominent { return Color.accentColor.opacity(pressed ? 0.85 : 1) }
-        return Color.primary.opacity(pressed ? 0.14 : 0.07)
-    }
-
-    private var foregroundColor: Color {
-        guard isEnabled else { return .secondary }
-        return prominent ? .white : .primary
-    }
-
-    private var borderColor: Color {
-        if prominent { return .clear }
-        return Color.primary.opacity(isEnabled ? 0.12 : 0.06)
-    }
-}
-
-/// 模式切换的三等分按钮：选中项用强调色底 + 强调色文字，
-/// 对应 Windows 版三列 RadioButton / Android 版 RadioGroup 的观感。
-private struct ModeCellStyle: ButtonStyle {
-    var selected = false
-
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: selected ? .semibold : .regular))
-            .lineLimit(1)
-            .foregroundStyle(textColor)
-            .frame(maxWidth: .infinity, minHeight: 30)
-            .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(fillColor(pressed: configuration.isPressed))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7)
-                    .strokeBorder(strokeColor, lineWidth: 1)
-            )
-    }
-
-    private var textColor: Color {
-        if !isEnabled { return .secondary }
-        return selected ? .accentColor : .primary
-    }
-
-    private func fillColor(pressed: Bool) -> Color {
-        if selected { return Color.accentColor.opacity(isEnabled ? 0.15 : 0.08) }
-        return Color.primary.opacity(pressed ? 0.12 : 0.05)
-    }
-
-    private var strokeColor: Color {
-        selected
-            ? Color.accentColor.opacity(isEnabled ? 0.35 : 0.2)
-            : Color.primary.opacity(0.10)
-    }
-}
