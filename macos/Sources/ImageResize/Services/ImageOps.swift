@@ -32,6 +32,13 @@ enum ImageOps {
         _ norm: CGRect,
         aspectRatio: CropAspectRatio = .free
     ) -> CGImage {
+        let rect = cropRect(src, norm, aspectRatio: aspectRatio)
+        if rect.width == CGFloat(src.width), rect.height == CGFloat(src.height) { return src }
+        return src.cropping(to: rect) ?? src
+    }
+
+    /// 检查器预览与实际裁剪共用同一套像素取整规则。
+    static func cropRect(_ src: CGImage, _ norm: CGRect, aspectRatio: CropAspectRatio) -> CGRect {
         var x = clamp(Int((norm.minX * CGFloat(src.width)).rounded()), 0, src.width - 1)
         var y = clamp(Int((norm.minY * CGFloat(src.height)).rounded()), 0, src.height - 1)
         var w = clamp(Int((norm.width * CGFloat(src.width)).rounded()), 1, src.width - x)
@@ -52,13 +59,7 @@ enum ImageOps {
             }
         }
 
-        if x == 0 && y == 0 && w == src.width && h == src.height { return src }
-
-        // CGImage.cropping(to:) 使用左上原点，与归一化坐标方向一致
-        guard let sub = src.cropping(to: CGRect(x: x, y: y, width: w, height: h)) else {
-            fatalError("裁剪失败")
-        }
-        return sub
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 
     /// 顺时针或逆时针旋转 90°。只做像素重排，不插值、不改变像素内容。

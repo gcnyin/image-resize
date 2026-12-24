@@ -17,7 +17,6 @@ struct CropOverlay: View {
     @State private var mode: DragMode = .none
     @State private var dragStartNorm: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var downPoint: CGPoint = .zero
-    @State private var moveOffset: CGPoint = .zero
 
     private static let minSizePx: CGFloat = 48       // 最小选区（逻辑像素）
     private static let cornerLenPx: CGFloat = 22     // 角手柄长度
@@ -25,7 +24,7 @@ struct CropOverlay: View {
     // 角手柄臂直接压在边框线上，与边框融合为一条粗线：
     // 白臂 3pt 盖住边框白线 1.5pt，深描边 6pt 盖住边框描边 4pt，重叠区纯白/纯深色无痕。
     // 端帽用平头（.butt）：臂端与细线的过渡是整齐的直角切口，避免圆头渐缩在分数缩放下发糊。
-    private static let dimColor = Color(white: 0, opacity: 0.70)
+    private static let dimColor = Color(white: 0, opacity: 0.55)
     private static let frameColor = Color.white
     private static let frameShadowColor = Color(white: 0, opacity: 0.35)
     private static let gridColor = Color(white: 1, opacity: 0.35)
@@ -98,7 +97,6 @@ struct CropOverlay: View {
         }
         if c.contains(p) {
             mode = .move
-            moveOffset = CGPoint(x: p.x - c.minX, y: p.y - c.minY)
             return
         }
         mode = .newSelection
@@ -203,8 +201,8 @@ struct CropOverlay: View {
     private func cornerPath(rect c: CGRect, left: Bool, top: Bool) -> Path {
         let x = left ? c.minX : c.maxX
         let y = top ? c.minY : c.maxY
-        let dx = left ? Self.cornerLenPx : -Self.cornerLenPx
-        let dy = top ? Self.cornerLenPx : -Self.cornerLenPx
+        let dx = min(Self.cornerLenPx, c.width / 2) * (left ? 1 : -1)
+        let dy = min(Self.cornerLenPx, c.height / 2) * (top ? 1 : -1)
         // 臂压在边框线上，角点在中间：横臂 → 角 → 竖臂，否则会连出斜边。
         return Path { p in
             p.move(to: CGPoint(x: x + dx, y: y))

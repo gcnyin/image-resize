@@ -15,7 +15,7 @@ fi
 swift build "$@"
 BIN="$(swift build "$@" --show-bin-path)"
 
-APP="build/ImageResize.app"
+APP="${APP_DIR:-build}/ImageResize.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 

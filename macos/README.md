@@ -12,7 +12,9 @@ Windows 桌面图片小工具 [image-resize-win](../windows) 的 macOS 版（Swi
 - **加载**：自动按 EXIF 摆正方向；最长边超过 4096px 的工作区自动降采样。
 - **格式保持**：按文件头魔数嗅探 JPEG/PNG/WebP/HEIF，保存保持原格式。
 - **桌面化**：文件选择/另存为对话框（默认原格式单选）、拖放打开、命令行 `ImageResize 图片路径` 直接打开、深浅色跟随系统。
-- **窗口材质**：桌面透过整窗背景模糊显示。macOS 26 及以上（Xcode 26+ 打包）整窗背景与编辑面板均为 Liquid Glass；旧系统回退到 `NSVisualEffectView` 的 `.underWindowBackground` 材质。
+- **工作区**：工具栏提供打开、撤销、重做、旋转和导出。右侧检查器切换裁剪与缩放，隐藏检查器即可查看无选框的工作图。macOS 14 起使用系统检查器，macOS 13 使用固定宽度面板。
+- **快捷键**：⌘O 打开，⌘L / ⌘R 左右旋转，⌘↩ 应用编辑，⌘Z / ⇧⌘Z 撤销与重做，⌥⌘I 切换检查器，⌘S 导出。导出只包含已应用的编辑。
+- **历史记录**：每个窗口独立保留最近的编辑，最多 30 步，大图按估算内存缩短历史。关闭窗口前请导出需要保留的修改。
 
 ## 与 Windows 版的差异
 
@@ -52,6 +54,7 @@ swift test
 ```sh
 Scripts/make_app.sh          # release（默认）
 Scripts/make_app.sh debug    # debug
+APP_DIR=build/master-release Scripts/make_app.sh release  # 单独输出
 ```
 
 产物：`build/ImageResize.app`（含图标、ad-hoc 签名，双击即用）。
@@ -73,9 +76,11 @@ macos/
 ├── Package.swift              # SPM 清单（Clibwebp + ImageResize + 测试）
 ├── Sources/ImageResize/
 │   ├── ImageResizeApp.swift   # 入口：窗口尺寸、命令行参数
-│   ├── MainWindow.swift       # 画布/底部面板（操作入口全在底部）、加载与编辑流程编排
+│   ├── MainWindow.swift       # 画布、工具栏、拖放与状态栏
+│   ├── Views/EditInspector.swift # 裁剪、缩放与原图信息
 │   ├── Views/CropOverlay.swift# 裁剪覆盖层（手势 + Canvas 直绘，支持比例锁定）
 │   ├── Models/
+│   │   ├── Editor.swift      # 编辑状态、撤销与重做、异步任务
 │   │   ├── LoadedImage.swift
 │   │   └── CropAspectRatio.swift # 常见比例与纯选框约束数学
 │   └── Services/

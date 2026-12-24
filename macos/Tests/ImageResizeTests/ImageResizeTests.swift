@@ -382,3 +382,33 @@ final class ImageResizeTests: XCTestCase {
         XCTAssertGreaterThan(encoded.data.count, 0)
     }
 }
+
+extension ImageResizeTests {
+    func testHistoryBranchAndIdentity() {
+        let original = makeImage(width: 120, height: 80)
+        var history = EditHistory(original)
+        let saved = history.current.id
+        history.commit(original)
+        XCTAssertFalse(history.canUndo)
+        history.commit(ImageOps.rotate(original, clockwise: true))
+        let rotated = history.current.id
+        history.undo()
+        XCTAssertEqual(history.current.id, saved)
+        history.redo()
+        XCTAssertEqual(history.current.id, rotated)
+        history.undo()
+        history.commit(ImageOps.scaleByPercent(original, 25))
+        XCTAssertFalse(history.canRedo)
+        XCTAssertEqual(history.current.image.width, 30)
+    }
+
+    func testInspectorDimensionsMatchCrop() {
+        let original = makeImage(width: 401, height: 307)
+        let selection = CGRect(x: 0.117, y: 0.01, width: 0.883, height: 0.71)
+        for ratio in CropAspectRatio.allCases {
+            let expected = ImageOps.cropRect(original, selection, aspectRatio: ratio)
+            let result = ImageOps.crop(original, selection, aspectRatio: ratio)
+            XCTAssertEqual(expected.size, CGSize(width: result.width, height: result.height))
+        }
+    }
+}
