@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// 剪裁比例。除“自由”外，选区在拖动时保持比例；应用剪裁时再吸附到精确整数像素。
-enum CropAspectRatio: String, CaseIterable, Identifiable {
+enum CropAspectRatio: String, CaseIterable, Identifiable, Equatable {
     case free
     case original
     case square
@@ -12,6 +12,17 @@ enum CropAspectRatio: String, CaseIterable, Identifiable {
     case nineSixteen
 
     var id: String { rawValue }
+
+    /// 图片旋转 90° 后，横纵比互换；方形和自由比例保持不变。
+    func rotated(clockwise: Bool) -> CropAspectRatio {
+        switch self {
+        case .fourThree: return .threeFour
+        case .threeFour: return .fourThree
+        case .sixteenNine: return .nineSixteen
+        case .nineSixteen: return .sixteenNine
+        case .free, .original, .square: return self
+        }
+    }
 
     var title: String {
         switch self {

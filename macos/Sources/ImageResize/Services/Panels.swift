@@ -1,30 +1,42 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// 打开 / 保存对话框（默认原格式单选，与 Win 版一致）。
+/// 打开 / 导出对话框。都尽量作为当前窗口的 sheet 出现，而不是阻塞整个应用。
 enum Panels {
-    static func pickOpenImage() -> String? {
+    @MainActor
+    static func pickOpenImage(in window: NSWindow?) async -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image]
         panel.message = "选择一张图片"
-        guard panel.runModal() == .OK else { return nil }
-        return panel.urls.first?.path
+        panel.prompt = "打开"
+        guard await run(panel, in: window) == .OK else { return nil }
+        return panel.url
     }
 
-    /// 保存对话框：按原格式锁定单一扩展名。
-    /// - Returns: 目标路径；用户取消返回 nil。
-    static func pickSavePath(sourcePath: String?, ext: String, label: String) -> String? {
+    /// 导出对话框：按原格式锁定单一扩展名，默认写到源文件所在目录。
+    /// - Returns: 目标 URL；用户取消返回 nil。
+    @MainActor
+    static func pickExportURL(
+        in window: NSWindow?,
+        sourceURL: URL?,
+        ext: String,
+        label: String
+    ) async -> URL? {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = defaultExportName(sourcePath: sourcePath)
+        panel.nameFieldStringValue = defaultExportName(sourcePath: sourceURL?.path)
+        if let directory = sourceURL?.deletingLastPathComponent() {
+            panel.directoryURL = directory
+        }
         if let utType = UTType(filenameExtension: ext) {
             panel.allowedContentTypes = [utType]
         }
-        panel.message = "保存为 \(label)"
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        return url.path
+        panel.message = "导出为 \(label)"
+        panel.prompt = "导出"
+        guard await run(panel, in: window) == .OK else { return nil }
+        return panel.url
     }
 
     static func defaultExportName(sourcePath: String?) -> String {
@@ -32,5 +44,18 @@ enum Panels {
             URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
         } ?? "image"
         return "\(stem)-edit"
+    }
+
+    @MainActor
+    private static func run(
+        _ panel: NSSavePanel,
+        in window: NSWindow?
+    ) async -> NSApplication.ModalResponse {
+        guard let window else { return panel.runModal() }
+        return await withCheckedContinuation { continuation in
+            panel.beginSheetModal(for: window) { response in
+                continuation.resume(returning: response)
+            }
+        }
     }
 }

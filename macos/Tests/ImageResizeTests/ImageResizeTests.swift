@@ -381,4 +381,143 @@ final class ImageResizeTests: XCTestCase {
         XCTAssertLessThanOrEqual(Int64(encoded.data.count), target)
         XCTAssertGreaterThan(encoded.data.count, 0)
     }
+
+    // ---------------------------------------------------------------- 编辑历史
+
+    func testRotatedCropSelectionFollowsImageOrientation() {
+        let rect = CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4)
+        let clockwise = EditOperation.rotatedNormalizedRect(rect, clockwise: true)
+        XCTAssertEqual(clockwise.minX, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(clockwise.minY, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(clockwise.width, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(clockwise.height, 0.3, accuracy: 0.0001)
+        let restored = EditOperation.rotatedNormalizedRect(clockwise, clockwise: false)
+        XCTAssertEqual(restored.minX, rect.minX, accuracy: 0.0001)
+        XCTAssertEqual(restored.minY, rect.minY, accuracy: 0.0001)
+        XCTAssertEqual(restored.width, rect.width, accuracy: 0.0001)
+        XCTAssertEqual(restored.height, rect.height, accuracy: 0.0001)
+
+        let before = CropSelection(rect: rect, ratio: .fourThree)
+        let rotated = EditOperation.rotate(clockwise: true).selection(after: before)
+        XCTAssertEqual(rotated.rect, clockwise)
+        XCTAssertEqual(rotated.ratio, .threeFour)
+        XCTAssertEqual(CropAspectRatio.nineSixteen.rotated(clockwise: true), .sixteenNine)
+        XCTAssertEqual(CropAspectRatio.square.rotated(clockwise: true), .square)
+    }
+
+    func testResizeKeepsPendingSelectionAndCropResetsIt() {
+        let selection = CropSelection(
+            rect: CGRect(x: 0.2, y: 0.3, width: 0.4, height: 0.5),
+            ratio: .free
+        )
+        XCTAssertEqual(EditOperation.resize(percent: 50).selection(after: selection), selection)
+
+        let cropped = EditOperation.crop(rect: selection.rect, ratio: .free)
+            .selection(after: selection)
+        XCTAssertEqual(cropped.rect, CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    func testEditHistoryUndoRedoAndExportBaseline() {
+        var history = EditHistory()
+        let initial = CropSelection.full
+        let crop = EditRecord(
+            operation: .crop(rect: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5), ratio: .free),
+            selectionBefore: initial,
+            selectionAfter: CropSelection(
+                rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+                ratio: .free
+            )
+        )
+
+        XCTAssertFalse(history.canUndo)
+        XCTAssertFalse(history.canRedo)
+        XCTAssertFalse(history.isDirty)
+
+        history.record(crop)
+        XCTAssertEqual(history.undoTitle, "裁剪")
+        XCTAssertTrue(history.isDirty)
+
+        history.markExported()
+        XCTAssertFalse(history.isDirty)
+
+        XCTAssertEqual(history.undo(), crop)
+        XCTAssertTrue(history.isDirty)
+        XCTAssertEqual(history.redoTitle, "裁剪")
+
+        XCTAssertEqual(history.redo(), crop)
+        XCTAssertFalse(history.isDirty)
+        XCTAssertFalse(history.canRedo)
+
+        XCTAssertEqual(history.undo(), crop)
+        let resize = EditRecord(
+            operation: .resize(percent: 50),
+            selectionBefore: crop.selectionBefore,
+            selectionAfter: crop.selectionBefore
+        )
+        history.record(resize)
+        XCTAssertFalse(history.canRedo)
+        XCTAssertEqual(history.operations, [.resize(percent: 50)])
+        XCTAssertEqual(history.undoTitle, "缩放")
+        XCTAssertTrue(history.isDirty)
+    }
+
+    @MainActor
+    func testEditorModelApplyUndoRedoAndDirtyState() async throws {
+        _ = NSApplication.shared
+        let url = tempFile(name: "model-flow.png")
+        writePNG(makeImage(width: 120, height: 80), to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let model = EditorModel()
+        model.start(with: url.path)
+        try await waitUntil { model.source != nil && !model.busy }
+        XCTAssertFalse(model.hasUnexportedChanges)
+        XCTAssertFalse(model.canUndo)
+
+        model.setCropPixelRect(CropPixelRect(x: 10, y: 10, width: 80, height: 40))
+        model.applyCrop()
+        try await waitUntil { !model.busy && model.history.canUndo }
+        XCTAssertEqual(model.current?.width, 80)
+        XCTAssertEqual(model.current?.height, 40)
+        XCTAssertTrue(model.hasUnexportedChanges)
+        XCTAssertEqual(model.history.undoTitle, "裁剪")
+
+        model.undo()
+        try await waitUntil { !model.busy && model.current?.width == 120 }
+        XCTAssertEqual(model.current?.height, 80)
+        XCTAssertFalse(model.hasUnexportedChanges)
+        XCTAssertEqual(model.history.redoTitle, "裁剪")
+
+        model.redo()
+        try await waitUntil { !model.busy && model.current?.width == 80 }
+        XCTAssertEqual(model.current?.height, 40)
+        XCTAssertTrue(model.hasUnexportedChanges)
+
+        model.setPercent(50)
+        model.applyResize()
+        try await waitUntil { !model.busy && model.current?.width == 40 }
+        XCTAssertEqual(model.current?.height, 20)
+        XCTAssertEqual(model.history.undoTitle, "缩放")
+
+        model.undo()
+        try await waitUntil { !model.busy && model.current?.width == 80 }
+        XCTAssertEqual(model.current?.height, 40)
+        XCTAssertTrue(model.canRedo)
+    }
+
+    @MainActor
+    private func waitUntil(
+        timeout: TimeInterval = 3,
+        predicate: @escaping () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if predicate() { return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTFail("等待异步编辑状态超时")
+        throw TimeoutError()
+    }
+
+    private struct TimeoutError: Error {}
 }

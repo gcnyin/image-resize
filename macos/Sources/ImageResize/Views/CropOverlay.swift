@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// 裁剪选框覆盖层（移植自 Win 版 CropOverlay）。
@@ -18,6 +19,7 @@ struct CropOverlay: View {
     @State private var dragStartNorm: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var downPoint: CGPoint = .zero
     @State private var moveOffset: CGPoint = .zero
+    @State private var hoverPoint: CGPoint?
 
     private static let minSizePx: CGFloat = 48       // 最小选区（逻辑像素）
     private static let cornerLenPx: CGFloat = 22     // 角手柄长度
@@ -81,6 +83,21 @@ struct CropOverlay: View {
                 }
                 .onEnded { _ in endDrag() }
         )
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let location):
+                hoverPoint = location
+                if mode == .none {
+                    updateCursor(at: location)
+                }
+            case .ended:
+                hoverPoint = nil
+                NSCursor.arrow.set()
+            }
+        }
+        .onDisappear {
+            NSCursor.arrow.set()
+        }
     }
 
     // MARK: - 手势
@@ -94,14 +111,17 @@ struct CropOverlay: View {
         let corner = hitCorner(p, c)
         if corner != .none {
             mode = corner
+            resizeCursor(for: corner).set()
             return
         }
         if c.contains(p) {
             mode = .move
             moveOffset = CGPoint(x: p.x - c.minX, y: p.y - c.minY)
+            NSCursor.closedHand.set()
             return
         }
         mode = .newSelection
+        NSCursor.crosshair.set()
         let x = normX(p.x, r), y = normY(p.y, r)
         cropNorm = CGRect(x: x, y: y, width: 0, height: 0)
     }
@@ -164,6 +184,11 @@ struct CropOverlay: View {
             }
         }
         mode = .none
+        if let hoverPoint, let r = imageRect, r.width > 0, r.height > 0 {
+            updateCursor(at: hoverPoint)
+        } else {
+            NSCursor.arrow.set()
+        }
     }
 
     private func hitCorner(_ p: CGPoint, _ c: CGRect) -> DragMode {
@@ -175,6 +200,39 @@ struct CropOverlay: View {
         if near(c.minX, c.maxY) { return .bl }
         if near(c.maxX, c.maxY) { return .br }
         return .none
+    }
+
+    // MARK: - 指针反馈
+
+    private func updateCursor(at point: CGPoint) {
+        guard let r = imageRect, r.width > 0, r.height > 0, r.contains(point) else {
+            NSCursor.arrow.set()
+            return
+        }
+        let c = pixelRect(in: r)
+        let corner = hitCorner(point, c)
+        if corner != .none {
+            resizeCursor(for: corner).set()
+        } else if c.contains(point) {
+            NSCursor.openHand.set()
+        } else {
+            NSCursor.crosshair.set()
+        }
+    }
+
+    private func resizeCursor(for mode: DragMode) -> NSCursor {
+        if #available(macOS 15.0, *) {
+            let position: NSCursor.FrameResizePosition
+            switch mode {
+            case .tl: position = .topLeft
+            case .tr: position = .topRight
+            case .bl: position = .bottomLeft
+            case .br: position = .bottomRight
+            default: return .crosshair
+            }
+            return NSCursor.frameResize(position: position, directions: .all)
+        }
+        return .crosshair
     }
 
     // MARK: - 坐标换算与绘制辅助
