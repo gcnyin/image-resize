@@ -99,7 +99,7 @@
 ## 会话信息
 
 - **模型**：DeepSeek V4.1 Flash 1214（Provider `opencode-go`，Model ID `deepseek-v4.1-flash`）
-- **思考强度**：默认（本次会话未显式设置单独变体/强度参数）
+- **思考强度**：max
 
 ## 后续可选（未在本轮处理）
 
