@@ -1,9 +1,14 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace ImageResize.Controls;
 
@@ -20,8 +25,10 @@ public sealed class CropOverlay : Grid
     private enum DragMode { None, Move, Tl, Tr, Bl, Br, New }
 
     private const double MinSizePx = 48;      // 最小选区（逻辑像素）
-    private const double CornerLenPx = 22;    // 角手柄长度
-    private const double CornerHitRadius = 18;// 角命中半径
+    private const double CornerLenPx = 24;    // 角手柄长度（4px 标尺）
+    private const double CornerHitRadius = 20;// 角命中半径（40px 触控目标）
+    private const double KeyboardStepPx = 4;  // 方向键步进（逻辑像素）
+    private const double KeyboardLargeStepPx = 16;
 
     private Rect _imageRect = Rect.Empty;     // 图片显示区，控件坐标；Empty 表示没有图片
     private Rect _cropNorm = new(0, 0, 1, 1); // 归一化选框：X=left, Y=top
@@ -35,6 +42,9 @@ public sealed class CropOverlay : Grid
 
     private bool HasImage => !_imageRect.IsEmpty && _imageRect.Width > 0 && _imageRect.Height > 0;
 
+    /// <summary>是否允许用户交互（忙碌/非裁剪模式时可禁用键盘与指针操作）。</summary>
+    public bool IsInteractionEnabled { get; set; } = true;
+
     /// <summary>选框变化回调（归一化坐标）。</summary>
     public event Action<Rect>? CropChanged;
 
@@ -43,7 +53,15 @@ public sealed class CropOverlay : Grid
     private readonly Line[] _gridLines = new Line[4];           // 三分辅助线：竖×2 + 横×2
     private readonly Rectangle _frameShadow = new();            // 白框下的深色描边
     private readonly Rectangle _frame = new();
+    private readonly Rectangle _focusOuter = new();             // 键盘焦点外圈（深色垫层）
+    private readonly Rectangle _focusInner = new();             // 键盘焦点内圈（白色虚线）
     private readonly Polyline[] _corners = new Polyline[8];     // 0..3 深色垫层，4..7 白色 L 手柄
+
+    private readonly InputSystemCursor _cursorArrow = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
+    private readonly InputSystemCursor _cursorCross = InputSystemCursor.Create(InputSystemCursorShape.Cross);
+    private readonly InputSystemCursor _cursorMove = InputSystemCursor.Create(InputSystemCursorShape.SizeAll);
+    private readonly InputSystemCursor _cursorNwse = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthwestSoutheast);
+    private readonly InputSystemCursor _cursorNesw = InputSystemCursor.Create(InputSystemCursorShape.SizeNortheastSouthwest);
 
     private static readonly SolidColorBrush DimBrush =
         new(Microsoft.UI.ColorHelper.FromArgb(0xB3, 0x00, 0x00, 0x00));
@@ -75,6 +93,17 @@ public sealed class CropOverlay : Grid
         _frame.Stroke = FrameBrush;
         _frame.StrokeThickness = 1.5;
         _canvas.Children.Add(_frame);
+
+        _focusOuter.Stroke = FrameShadowBrush;
+        _focusOuter.StrokeThickness = 4;
+        _focusOuter.Visibility = Visibility.Collapsed;
+        _canvas.Children.Add(_focusOuter);
+        _focusInner.Stroke = FrameBrush;
+        _focusInner.StrokeThickness = 2;
+        _focusInner.StrokeDashArray = new DoubleCollection { 4, 2 };
+        _focusInner.Visibility = Visibility.Collapsed;
+        _canvas.Children.Add(_focusInner);
+
         for (int i = 0; i < _corners.Length; i++)
         {
             bool shadow = i < 4;
@@ -94,6 +123,38 @@ public sealed class CropOverlay : Grid
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
         PointerCanceled += OnPointerCanceled;
+        PointerExited += OnPointerExited;
+        KeyDown += OnKeyDown;
+
+        // 键盘可达：聚焦后可用方向键移动选区、Shift+方向键调整选区大小
+        // 不使用系统整块画布焦点框，改为在选区周围绘制键盘焦点环
+        IsTabStop = true;
+        UseSystemFocusVisuals = false;
+        GotFocus += (_, _) => Render();
+        LostFocus += (_, _) => Render();
+        AutomationProperties.SetName(this, "裁剪选区");
+        AutomationProperties.SetHelpText(this, "方向键移动选区，按住 Shift 加方向键调整选区大小，按住 Ctrl 使用更大步进");
+        ProtectedCursor = _cursorArrow;
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new CropOverlayAutomationPeer(this);
+
+    private sealed class CropOverlayAutomationPeer : FrameworkElementAutomationPeer
+    {
+        public CropOverlayAutomationPeer(CropOverlay owner) : base(owner) { }
+
+        protected override string GetClassNameCore() => "CropOverlay";
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
+
+        protected override string GetNameCore()
+        {
+            string name = base.GetNameCore();
+            return string.IsNullOrEmpty(name) ? "裁剪选区" : name;
+        }
+
+        protected override string GetHelpTextCore() =>
+            "方向键移动选区，按住 Shift 加方向键调整选区大小，按住 Ctrl 使用更大步进";
     }
 
     /// <summary>更新图片显示区域；传 null 表示没有图片。</summary>
@@ -172,6 +233,18 @@ public sealed class CropOverlay : Grid
         // 边框与四角手柄（先深色描边，再叠白线）
         LayoutRect(_frameShadow, c);
         LayoutRect(_frame, c);
+
+        // 键盘焦点环：键盘/程序聚焦时显示在选区外侧（指针点击不显示）
+        bool keyboardFocus = FocusState is FocusState.Keyboard or FocusState.Programmatic;
+        _focusOuter.Visibility = keyboardFocus ? Visibility.Visible : Visibility.Collapsed;
+        _focusInner.Visibility = keyboardFocus ? Visibility.Visible : Visibility.Collapsed;
+        if (keyboardFocus)
+        {
+            Rect focusRect = new(c.X - 4, c.Y - 4, c.Width + 8, c.Height + 8);
+            LayoutRect(_focusOuter, focusRect);
+            LayoutRect(_focusInner, focusRect);
+        }
+
         LayoutCorner(_corners[0], c, left: true, top: true);
         LayoutCorner(_corners[1], c, left: false, top: true);
         LayoutCorner(_corners[2], c, left: true, top: false);
@@ -227,27 +300,39 @@ public sealed class CropOverlay : Grid
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_imageRect.IsEmpty || _imageRect.Width <= 0 || _imageRect.Height <= 0)
+        if (!IsInteractionEnabled || _imageRect.IsEmpty || _imageRect.Width <= 0 || _imageRect.Height <= 0)
         {
             return;
         }
         Point p = e.GetCurrentPoint(this).Position;
+        Focus(FocusState.Pointer);
+        Render();
         BeginDrag(p);
+        UpdateHoverCursor(p, dragging: true);
         CapturePointer(e.Pointer);
         e.Handled = true;
     }
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
+        Point p = e.GetCurrentPoint(this).Position;
         if (_mode == DragMode.None)
         {
+            if (IsInteractionEnabled) UpdateHoverCursor(p, dragging: false);
             return;
         }
-        Point p = e.GetCurrentPoint(this).Position;
         DragTo(p);
         Render();
         NotifyChanged();
         e.Handled = true;
+    }
+
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (_mode == DragMode.None)
+        {
+            ProtectedCursor = _cursorArrow;
+        }
     }
 
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
@@ -261,7 +346,110 @@ public sealed class CropOverlay : Grid
     {
         EndDrag();
         ReleasePointerCapture(e.Pointer);
+        ProtectedCursor = _cursorArrow;
         e.Handled = true;
+    }
+
+    /// <summary>根据指针位置更新光标，给角手柄/选区移动/空白框选提供可发现的操作提示。</summary>
+    private void UpdateHoverCursor(Point p, bool dragging)
+    {
+        if (!HasImage)
+        {
+            ProtectedCursor = _cursorArrow;
+            return;
+        }
+        Rect c = PixelRect();
+        DragMode corner = HitCorner(p, c);
+        if (corner is DragMode.Tl or DragMode.Br)
+        {
+            ProtectedCursor = _cursorNwse;
+        }
+        else if (corner is DragMode.Tr or DragMode.Bl)
+        {
+            ProtectedCursor = _cursorNesw;
+        }
+        else if (c.Contains(p) || dragging)
+        {
+            ProtectedCursor = _cursorMove;
+        }
+        else
+        {
+            ProtectedCursor = _cursorCross;
+        }
+    }
+
+    // ---------------------------------------------------------------- 键盘操作
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!IsInteractionEnabled || !HasImage || _mode != DragMode.None)
+        {
+            return;
+        }
+        double dx = 0, dy = 0;
+        bool useLargeStep = IsKeyDown(VirtualKey.Control);
+        double step = useLargeStep ? KeyboardLargeStepPx : KeyboardStepPx;
+        switch (e.Key)
+        {
+            case VirtualKey.Left: dx = -step; break;
+            case VirtualKey.Right: dx = step; break;
+            case VirtualKey.Up: dy = -step; break;
+            case VirtualKey.Down: dy = step; break;
+            default: return;
+        }
+
+        double normDx = dx / _imageRect.Width;
+        double normDy = dy / _imageRect.Height;
+        if (IsKeyDown(VirtualKey.Shift))
+        {
+            ResizeByKeyboard(normDx, normDy);
+        }
+        else
+        {
+            MoveByKeyboard(normDx, normDy);
+        }
+        Render();
+        NotifyChanged();
+        e.Handled = true;
+    }
+
+    private static bool IsKeyDown(VirtualKey key) =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
+
+    private void MoveByKeyboard(double dx, double dy)
+    {
+        if (!HasImage) return;
+        double x = Math.Clamp(_cropNorm.X + dx, 0, Math.Max(0, 1 - _cropNorm.Width));
+        double y = Math.Clamp(_cropNorm.Y + dy, 0, Math.Max(0, 1 - _cropNorm.Height));
+        _cropNorm = new Rect(x, y, _cropNorm.Width, _cropNorm.Height);
+    }
+
+    private void ResizeByKeyboard(double dx, double dy)
+    {
+        if (!HasImage) return;
+        double minW = Math.Clamp(MinSizePx / _imageRect.Width, 0, 1);
+        double minH = Math.Clamp(MinSizePx / _imageRect.Height, 0, 1);
+        double maxW = 1 - _cropNorm.X;
+        double maxH = 1 - _cropNorm.Y;
+
+        if (_aspectRatio is double ratio && ratio > 0)
+        {
+            double normRatio = ratio * _imageRect.Height / _imageRect.Width;
+            double minRatioW = Math.Min(1, Math.Max(minW, minH * normRatio));
+            double maxRatioW = Math.Min(maxW, maxH * normRatio);
+            double low = Math.Min(minRatioW, maxRatioW);
+            double targetW = _cropNorm.Width + dx + dy * normRatio;
+            double newW = Math.Clamp(targetW, low, maxRatioW);
+            _cropNorm = new Rect(_cropNorm.X, _cropNorm.Y, newW, newW / normRatio);
+        }
+        else
+        {
+            double lowW = Math.Min(minW, maxW);
+            double lowH = Math.Min(minH, maxH);
+            double newW = Math.Clamp(_cropNorm.Width + dx, lowW, maxW);
+            double newH = Math.Clamp(_cropNorm.Height + dy, lowH, maxH);
+            _cropNorm = new Rect(_cropNorm.X, _cropNorm.Y, newW, newH);
+        }
     }
 
     private void BeginDrag(Point p)

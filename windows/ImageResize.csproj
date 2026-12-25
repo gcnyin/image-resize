@@ -29,6 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 嵌入程序集：单文件发布时仍可取到标题栏/窗口图标 -->
+    <EmbeddedResource Include="Assets\AppIcon.ico">
+      <LogicalName>ImageResize.AppIcon.ico</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>
